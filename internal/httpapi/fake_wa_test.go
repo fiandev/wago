@@ -44,6 +44,13 @@ type fakeClient struct {
 	contacts          []string
 	polls             []string
 	composingTo       []string
+	uploadedMedia     [][]byte
+	sentImages        []model.SendMediaPayload
+	sentVideos        []model.SendMediaPayload
+	sentAudios        []model.SendMediaPayload
+	sentDocuments     []model.SendMediaPayload
+	sentStickers      []model.SendMediaPayload
+	sentRich          []any
 }
 
 type fakeSendTextCall struct {
@@ -280,6 +287,93 @@ func (f *fakeClient) simulateLogin(phone, pushName string) {
 		})
 		f.onEvent(wa.Event{Kind: wa.EventOfflineSyncCompleted})
 	}
+}
+
+func (f *fakeClient) UploadMedia(_ context.Context, data []byte, _ model.MediaType) (model.UploadedMedia, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return model.UploadedMedia{}, f.sendErr
+	}
+	f.uploadedMedia = append(f.uploadedMedia, data)
+	return model.UploadedMedia{
+		URL:           "https://mmg.whatsapp.net/v/fake",
+		DirectPath:    "/v/fake",
+		MediaKey:      []byte("0123456789abcdef0123456789abcdef"),
+		FileSHA256:    []byte("sha256-hash-bytes-0123456789abcd"),
+		FileEncSHA256: []byte("enc-sha256-bytes-0123456789abcde"),
+		FileLength:    uint64(len(data)),
+	}, nil
+}
+
+func (f *fakeClient) DownloadMedia(_ context.Context, params model.DownloadMediaParams) ([]byte, error) {
+	if params.DirectPath == "" {
+		return nil, &model.BadRequestError{Message: "direct_path must not be empty"}
+	}
+	if f.sendErr != nil {
+		return nil, f.sendErr
+	}
+	return []byte("downloaded-bytes"), nil
+}
+
+func (f *fakeClient) SendImage(_ context.Context, _ string, params model.SendMediaPayload) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.sentImages = append(f.sentImages, params)
+	return f.nextID("msg"), nil
+}
+
+func (f *fakeClient) SendVideo(_ context.Context, _ string, params model.SendMediaPayload) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.sentVideos = append(f.sentVideos, params)
+	return f.nextID("msg"), nil
+}
+
+func (f *fakeClient) SendAudio(_ context.Context, _ string, params model.SendMediaPayload) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.sentAudios = append(f.sentAudios, params)
+	return f.nextID("msg"), nil
+}
+
+func (f *fakeClient) SendDocument(_ context.Context, _ string, params model.SendMediaPayload) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.sentDocuments = append(f.sentDocuments, params)
+	return f.nextID("msg"), nil
+}
+
+func (f *fakeClient) SendSticker(_ context.Context, _ string, params model.SendMediaPayload) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.sentStickers = append(f.sentStickers, params)
+	return f.nextID("msg"), nil
+}
+
+func (f *fakeClient) SendRichMessage(_ context.Context, _ string, payload any) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.sentRich = append(f.sentRich, payload)
+	return f.nextID("msg"), nil
 }
 
 type fakeDriver struct {

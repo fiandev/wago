@@ -97,6 +97,60 @@ type ForwardMessageRequest struct {
 	SendAt    *string `json:"send_at,omitempty"`
 }
 
+// SendImageRequest matches the OpenAPI SendImageRequest schema.
+type SendImageRequest struct {
+	To        string                 `json:"to" required:"true"`
+	Image     model.MediaData        `json:"image" required:"true"`
+	Caption   *string                `json:"caption,omitempty"`
+	ReplyTo   *string                `json:"reply_to,omitempty"`
+	FakeReply *model.FakeReplyConfig `json:"fake_reply,omitempty"`
+	SendAt    *string                `json:"send_at,omitempty"`
+}
+
+// SendVideoRequest matches the OpenAPI SendVideoRequest schema.
+type SendVideoRequest struct {
+	To        string                 `json:"to" required:"true"`
+	Video     model.MediaData        `json:"video" required:"true"`
+	Caption   *string                `json:"caption,omitempty"`
+	ReplyTo   *string                `json:"reply_to,omitempty"`
+	FakeReply *model.FakeReplyConfig `json:"fake_reply,omitempty"`
+	SendAt    *string                `json:"send_at,omitempty"`
+}
+
+// SendAudioRequest matches the OpenAPI SendAudioRequest schema.
+type SendAudioRequest struct {
+	To       string          `json:"to" required:"true"`
+	Audio    model.MediaData `json:"audio" required:"true"`
+	PTT      bool            `json:"ptt,omitempty"`
+	Seconds  *uint32         `json:"seconds,omitempty"`
+	Waveform *string         `json:"waveform,omitempty"`
+	ReplyTo  *string         `json:"reply_to,omitempty"`
+	SendAt   *string         `json:"send_at,omitempty"`
+}
+
+// SendDocumentRequest matches the OpenAPI SendDocumentRequest schema.
+type SendDocumentRequest struct {
+	To        string                 `json:"to" required:"true"`
+	Document  model.MediaData        `json:"document" required:"true"`
+	Filename  string                 `json:"filename" required:"true"`
+	Caption   *string                `json:"caption,omitempty"`
+	ReplyTo   *string                `json:"reply_to,omitempty"`
+	FakeReply *model.FakeReplyConfig `json:"fake_reply,omitempty"`
+	SendAt    *string                `json:"send_at,omitempty"`
+}
+
+// SendStickerRequest matches the OpenAPI SendStickerRequest schema.
+type SendStickerRequest struct {
+	To      string          `json:"to" required:"true"`
+	Sticker model.MediaData `json:"sticker" required:"true"`
+	Pack    *string         `json:"pack,omitempty"`
+	Author  *string         `json:"author,omitempty"`
+	PackID  *string         `json:"pack_id,omitempty"`
+	Emojis  []string        `json:"emojis,omitempty"`
+	ReplyTo *string         `json:"reply_to,omitempty"`
+	SendAt  *string         `json:"send_at,omitempty"`
+}
+
 func registerMessageRoutes(api huma.API, a *app.App) {
 	sec := []map[string][]string{{"bearerAuth": {}}}
 
@@ -380,6 +434,256 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 		}
 		return &struct {
 			Body model.SendResponse
+		}{Body: resp}, nil
+	})
+
+	// 11. POST /api/v1/sessions/{session_id}/messages/image
+	huma.Register(api, huma.Operation{
+		OperationID: "send_image",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/sessions/{session_id}/messages/image",
+		Tags:        []string{"messages"},
+		Security:    sec,
+	}, func(ctx context.Context, input *struct {
+		SessionID string `path:"session_id"`
+		Body      SendImageRequest
+	}) (*struct {
+		Body model.SendResponse
+	}, error) {
+		if sched, err := a.MaybeSchedule(ctx, input.SessionID, "image", input.Body.SendAt, input.Body); err != nil {
+			return nil, MapError(a.Logger, err)
+		} else if sched != nil {
+			return &struct {
+				Body model.SendResponse
+			}{Body: *sched}, nil
+		}
+		resp, err := a.SendImage(ctx, input.SessionID, input.Body.To, input.Body.Image, input.Body.Caption, input.Body.ReplyTo, input.Body.FakeReply)
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &struct {
+			Body model.SendResponse
+		}{Body: resp}, nil
+	})
+
+	// 12. POST /api/v1/sessions/{session_id}/messages/video
+	huma.Register(api, huma.Operation{
+		OperationID: "send_video",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/sessions/{session_id}/messages/video",
+		Tags:        []string{"messages"},
+		Security:    sec,
+	}, func(ctx context.Context, input *struct {
+		SessionID string `path:"session_id"`
+		Body      SendVideoRequest
+	}) (*struct {
+		Body model.SendResponse
+	}, error) {
+		if sched, err := a.MaybeSchedule(ctx, input.SessionID, "video", input.Body.SendAt, input.Body); err != nil {
+			return nil, MapError(a.Logger, err)
+		} else if sched != nil {
+			return &struct {
+				Body model.SendResponse
+			}{Body: *sched}, nil
+		}
+		resp, err := a.SendVideo(ctx, input.SessionID, input.Body.To, input.Body.Video, input.Body.Caption, input.Body.ReplyTo, input.Body.FakeReply)
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &struct {
+			Body model.SendResponse
+		}{Body: resp}, nil
+	})
+
+	// 13. POST /api/v1/sessions/{session_id}/messages/audio
+	huma.Register(api, huma.Operation{
+		OperationID: "send_audio",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/sessions/{session_id}/messages/audio",
+		Tags:        []string{"messages"},
+		Security:    sec,
+	}, func(ctx context.Context, input *struct {
+		SessionID string `path:"session_id"`
+		Body      SendAudioRequest
+	}) (*struct {
+		Body model.SendResponse
+	}, error) {
+		if sched, err := a.MaybeSchedule(ctx, input.SessionID, "audio", input.Body.SendAt, input.Body); err != nil {
+			return nil, MapError(a.Logger, err)
+		} else if sched != nil {
+			return &struct {
+				Body model.SendResponse
+			}{Body: *sched}, nil
+		}
+		resp, err := a.SendAudio(ctx, input.SessionID, input.Body.To, input.Body.Audio, input.Body.PTT, input.Body.Seconds, input.Body.Waveform, input.Body.ReplyTo)
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &struct {
+			Body model.SendResponse
+		}{Body: resp}, nil
+	})
+
+	// 14. POST /api/v1/sessions/{session_id}/messages/document
+	huma.Register(api, huma.Operation{
+		OperationID: "send_document",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/sessions/{session_id}/messages/document",
+		Tags:        []string{"messages"},
+		Security:    sec,
+	}, func(ctx context.Context, input *struct {
+		SessionID string `path:"session_id"`
+		Body      SendDocumentRequest
+	}) (*struct {
+		Body model.SendResponse
+	}, error) {
+		if sched, err := a.MaybeSchedule(ctx, input.SessionID, "document", input.Body.SendAt, input.Body); err != nil {
+			return nil, MapError(a.Logger, err)
+		} else if sched != nil {
+			return &struct {
+				Body model.SendResponse
+			}{Body: *sched}, nil
+		}
+		resp, err := a.SendDocument(ctx, input.SessionID, input.Body.To, input.Body.Document, input.Body.Filename, input.Body.Caption, input.Body.ReplyTo, input.Body.FakeReply)
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &struct {
+			Body model.SendResponse
+		}{Body: resp}, nil
+	})
+
+	// 15. POST /api/v1/sessions/{session_id}/messages/sticker
+	huma.Register(api, huma.Operation{
+		OperationID: "send_sticker",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/sessions/{session_id}/messages/sticker",
+		Tags:        []string{"messages"},
+		Security:    sec,
+	}, func(ctx context.Context, input *struct {
+		SessionID string `path:"session_id"`
+		Body      SendStickerRequest
+	}) (*struct {
+		Body model.SendResponse
+	}, error) {
+		if sched, err := a.MaybeSchedule(ctx, input.SessionID, "sticker", input.Body.SendAt, input.Body); err != nil {
+			return nil, MapError(a.Logger, err)
+		} else if sched != nil {
+			return &struct {
+				Body model.SendResponse
+			}{Body: *sched}, nil
+		}
+		resp, err := a.SendSticker(ctx, input.SessionID, input.Body.To, input.Body.Sticker, input.Body.Pack, input.Body.Author, input.Body.PackID, input.Body.Emojis, input.Body.ReplyTo)
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &struct {
+			Body model.SendResponse
+		}{Body: resp}, nil
+	})
+
+	registerRichMessageRoutes(api, a)
+
+	// GET /api/v1/messages/search
+	huma.Register(api, huma.Operation{
+		OperationID: "search_all_messages",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/messages/search",
+		Tags:        []string{"messages"},
+		Security:    sec,
+	}, func(ctx context.Context, input *struct {
+		Q       string `query:"q" required:"true"`
+		Session string `query:"session"`
+		Limit   int    `query:"limit"`
+		Offset  int    `query:"offset"`
+	}) (*struct {
+		Body model.MessageSearchResponse
+	}, error) {
+		var sessPtr *string
+		if input.Session != "" {
+			sessPtr = &input.Session
+		}
+		resp, err := a.SearchAllMessages(ctx, input.Q, sessPtr, input.Limit, input.Offset)
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &struct {
+			Body model.MessageSearchResponse
+		}{Body: resp}, nil
+	})
+
+	// GET /api/v1/sessions/{session_id}/messages/search
+	huma.Register(api, huma.Operation{
+		OperationID: "search_session_messages",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/sessions/{session_id}/messages/search",
+		Tags:        []string{"messages"},
+		Security:    sec,
+	}, func(ctx context.Context, input *struct {
+		SessionID string `path:"session_id"`
+		Q         string `query:"q" required:"true"`
+		Limit     int    `query:"limit"`
+		Offset    int    `query:"offset"`
+	}) (*struct {
+		Body model.MessageSearchResponse
+	}, error) {
+		resp, err := a.SearchSessionMessages(ctx, input.SessionID, input.Q, input.Limit, input.Offset)
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &struct {
+			Body model.MessageSearchResponse
+		}{Body: resp}, nil
+	})
+
+	// GET /api/v1/sessions/{session_id}/messages
+	huma.Register(api, huma.Operation{
+		OperationID: "list_session_messages",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/sessions/{session_id}/messages",
+		Tags:        []string{"messages"},
+		Security:    sec,
+	}, func(ctx context.Context, input *struct {
+		SessionID string `path:"session_id"`
+		After     int64  `query:"after"`
+		Limit     int    `query:"limit"`
+	}) (*struct {
+		Body model.SessionMessagesResponse
+	}, error) {
+		var afterPtr *int64
+		if input.After > 0 {
+			afterPtr = &input.After
+		}
+		resp, err := a.ListSessionMessages(ctx, input.SessionID, afterPtr, input.Limit)
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &struct {
+			Body model.SessionMessagesResponse
+		}{Body: resp}, nil
+	})
+
+	// GET /api/v1/sessions/{session_id}/messages/chat/{chat_jid}
+	huma.Register(api, huma.Operation{
+		OperationID: "list_chat_messages",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/sessions/{session_id}/messages/chat/{chat_jid}",
+		Tags:        []string{"messages"},
+		Security:    sec,
+	}, func(ctx context.Context, input *struct {
+		SessionID string `path:"session_id"`
+		ChatJID   string `path:"chat_jid"`
+		Limit     int    `query:"limit"`
+		Offset    int    `query:"offset"`
+	}) (*struct {
+		Body model.MessageSearchResponse
+	}, error) {
+		resp, err := a.ListChatMessages(ctx, input.SessionID, input.ChatJID, input.Limit, input.Offset)
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &struct {
+			Body model.MessageSearchResponse
 		}{Body: resp}, nil
 	})
 }

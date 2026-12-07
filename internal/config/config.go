@@ -53,6 +53,7 @@ type Config struct {
 	AutoPresenceDelayMs     int
 	MessageHistoryEnabled   bool
 	LinkPreviewTimeoutMs    int
+	MaxMediaUploadBytes     int64
 }
 
 // CLIResult holds the outcome of parsing command-line arguments.
@@ -213,6 +214,7 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("invalid MESSAGE_HISTORY_ENABLED: %w", err)
 	}
 	lpTimeout := envPositiveInt("LINK_PREVIEW_PAGE_TIMEOUT_MS", 5000)
+	maxMediaUpload := int64(envPositiveInt("MAX_MEDIA_UPLOAD_BYTES", 100<<20))
 	if lpTimeout < 1000 {
 		lpTimeout = 1000
 	}
@@ -256,6 +258,7 @@ func Load() (*Config, error) {
 		AutoPresenceDelayMs:     autoPresenceDelay,
 		MessageHistoryEnabled:   msgHistory,
 		LinkPreviewTimeoutMs:    lpTimeout,
+		MaxMediaUploadBytes:     maxMediaUpload,
 	}, nil
 }
 

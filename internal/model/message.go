@@ -122,3 +122,119 @@ type SendPollParams struct {
 	Options         []string
 	SelectableCount int
 }
+
+// MediaType identifies the WhatsApp media encryption domain.
+type MediaType string
+
+const (
+	MediaTypeImage    MediaType = "image"
+	MediaTypeVideo    MediaType = "video"
+	MediaTypeAudio    MediaType = "audio"
+	MediaTypeDocument MediaType = "document"
+	MediaTypeSticker  MediaType = "sticker"
+)
+
+// MediaData represents the OpenAPI MediaData oneOf (URL, base64 data+mimetype, or pre-uploaded).
+type MediaData struct {
+	URL           *string `json:"url,omitempty"`
+	Data          *string `json:"data,omitempty"`
+	Mimetype      *string `json:"mimetype,omitempty"`
+	DirectPath    *string `json:"direct_path,omitempty"`
+	MediaKey      *string `json:"media_key,omitempty"`
+	FileSHA256    *string `json:"file_sha256,omitempty"`
+	FileEncSHA256 *string `json:"file_enc_sha256,omitempty"`
+	FileLength    *uint64 `json:"file_length,omitempty"`
+}
+
+// UploadedMedia holds the raw cryptographic upload metadata returned by whatsmeow.
+type UploadedMedia struct {
+	URL           string
+	DirectPath    string
+	MediaKey      []byte
+	FileSHA256    []byte
+	FileEncSHA256 []byte
+	FileLength    uint64
+}
+
+// UploadMediaResult matches the OpenAPI UploadMediaResponse schema.
+type UploadMediaResult struct {
+	URL           string    `json:"url"`
+	DirectPath    string    `json:"direct_path"`
+	MediaKey      string    `json:"media_key"`
+	FileSHA256    string    `json:"file_sha256"`
+	FileEncSHA256 string    `json:"file_enc_sha256"`
+	FileLength    uint64    `json:"file_length"`
+	MediaType     MediaType `json:"media_type"`
+	Mimetype      string    `json:"mimetype"`
+}
+
+// DownloadMediaParams matches the OpenAPI DownloadMediaRequest schema.
+type DownloadMediaParams struct {
+	DirectPath    string    `json:"direct_path" required:"true"`
+	MediaKey      string    `json:"media_key" required:"true"`
+	FileSHA256    string    `json:"file_sha256" required:"true"`
+	FileEncSHA256 string    `json:"file_enc_sha256" required:"true"`
+	FileLength    uint64    `json:"file_length" required:"true"`
+	MediaType     MediaType `json:"media_type" required:"true"`
+}
+
+// DownloadMediaResult matches the OpenAPI DownloadMediaResponse schema.
+type DownloadMediaResult struct {
+	Data string `json:"data"`
+	Size uint64 `json:"size"`
+}
+
+// SendMediaPayload carries resolved raw media bytes and metadata to wa.SessionClient.
+type SendMediaPayload struct {
+	Data      []byte
+	Mimetype  string
+	Caption   *string
+	Filename  string
+	ReplyTo   *string
+	FakeReply *FakeReplyConfig
+	PTT       bool
+	Seconds   *uint32
+	Waveform  []byte
+}
+
+// MessageMedia matches the OpenAPI MessageMedia schema.
+type MessageMedia struct {
+	DirectPath    *string `json:"direct_path,omitempty"`
+	MediaKey      *string `json:"media_key,omitempty"`
+	FileSHA256    *string `json:"file_sha256,omitempty"`
+	FileEncSHA256 *string `json:"file_enc_sha256,omitempty"`
+	FileLength    *int64  `json:"file_length,omitempty"`
+	MediaType     *string `json:"media_type,omitempty"`
+	Mimetype      *string `json:"mimetype,omitempty"`
+}
+
+// MessageHit matches the OpenAPI MessageHit schema.
+type MessageHit struct {
+	ID              int64         `json:"id"`
+	MessageID       string        `json:"message_id"`
+	SessionID       string        `json:"session_id"`
+	ChatJID         string        `json:"chat_jid"`
+	SenderJID       string        `json:"sender_jid"`
+	Direction       string        `json:"direction"`
+	MsgType         string        `json:"msg_type"`
+	Body            *string       `json:"body"`
+	MsgTimestamp    string        `json:"msg_timestamp"`
+	QuotedMessageID *string       `json:"quoted_message_id"`
+	QuotedSenderJID *string       `json:"quoted_sender_jid"`
+	Snippet         *string       `json:"snippet"`
+	PushName        *string       `json:"push_name"`
+	Media           *MessageMedia `json:"media"`
+}
+
+// MessageSearchResponse matches the OpenAPI MessageSearchResponse schema.
+type MessageSearchResponse struct {
+	Messages []MessageHit `json:"messages"`
+	Count    int          `json:"count"`
+}
+
+// SessionMessagesResponse matches the OpenAPI SessionMessagesResponse schema.
+type SessionMessagesResponse struct {
+	Messages   []MessageHit `json:"messages"`
+	Count      int          `json:"count"`
+	NextCursor *int64       `json:"next_cursor"`
+}

@@ -89,6 +89,15 @@ type SessionClient interface {
 	SendPoll(ctx context.Context, to string, params model.SendPollParams) (string, error)
 	SendComposing(ctx context.Context, to string) error
 	GetGroupParticipants(ctx context.Context, groupJID string) ([]string, error)
+
+	UploadMedia(ctx context.Context, data []byte, mediaType model.MediaType) (model.UploadedMedia, error)
+	DownloadMedia(ctx context.Context, params model.DownloadMediaParams) ([]byte, error)
+	SendImage(ctx context.Context, to string, params model.SendMediaPayload) (string, error)
+	SendVideo(ctx context.Context, to string, params model.SendMediaPayload) (string, error)
+	SendAudio(ctx context.Context, to string, params model.SendMediaPayload) (string, error)
+	SendDocument(ctx context.Context, to string, params model.SendMediaPayload) (string, error)
+	SendSticker(ctx context.Context, to string, params model.SendMediaPayload) (string, error)
+	SendRichMessage(ctx context.Context, to string, payload any) (string, error)
 }
 
 // Driver opens per-session WhatsApp Web clients and resets unlinked device stores.

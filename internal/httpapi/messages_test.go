@@ -13,11 +13,15 @@ func setupConnectedSession(t *testing.T, drv *fakeDriver, srv *Server, id string
 	if rec.Code != http.StatusOK {
 		t.Fatalf("create session %s: %d %s", id, rec.Code, rec.Body.String())
 	}
-	fc := drv.getClient(id)
-	if fc == nil {
-		t.Fatalf("expected fakeClient for %s", id)
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if fc := drv.getClient(id); fc != nil && fc.IsLoggedIn() {
+			return fc
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
-	return fc
+	t.Fatalf("expected fakeClient for %s to connect", id)
+	return nil
 }
 
 func TestMessagesAuthAndGates(t *testing.T) {
