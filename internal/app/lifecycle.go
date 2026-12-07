@@ -549,6 +549,11 @@ func (a *App) handleWAEvent(rt *SessionRuntime, emitter wa.SessionClient, evt wa
 			if err := a.DB.InsertMessage(ctx, rec); err != nil {
 				a.Logger.Warn("insert inbound message history", "session_id", rt.ID, "error", err)
 			}
+			if !evt.Message.IsFromMe && !evt.Offline {
+				if err := a.DB.IncrementChatUnread(ctx, rt.ID, evt.Message.Chat); err != nil {
+					a.Logger.Warn("increment chat unread", "session_id", rt.ID, "error", err)
+				}
+			}
 		}
 		rt.MessagesForwarded.Add(1)
 		rt.LastMessageForwardedAt.Store(now)
@@ -566,6 +571,40 @@ func (a *App) handleWAEvent(rt *SessionRuntime, emitter wa.SessionClient, evt wa
 				a.Webhooks.Enqueue(rt.ID, "message", rt.GetWebhooks(), payload)
 			}
 		}
+
+	case wa.EventChatSync:
+		if evt.ChatSync != nil && a.DB != nil {
+			a.applyChatSyncEvent(ctx, rt.ID, evt.ChatSync)
+		}
+	}
+}
+
+func (a *App) applyChatSyncEvent(ctx context.Context, sessionID string, ev *wa.ChatSyncEvent) {
+	var err error
+	switch ev.Kind {
+	case wa.ChatSyncPin:
+		err = a.DB.SetChatPinned(ctx, sessionID, ev.ChatJID, ev.Flag, ev.Timestamp)
+	case wa.ChatSyncMute:
+		err = a.DB.SetChatMuted(ctx, sessionID, ev.ChatJID, ev.Until)
+	case wa.ChatSyncArchive:
+		err = a.DB.SetChatArchived(ctx, sessionID, ev.ChatJID, ev.Flag)
+	case wa.ChatSyncMarkRead:
+		var n int32
+		if !ev.Flag {
+			n = -1
+		}
+		err = a.DB.SetChatUnread(ctx, sessionID, ev.ChatJID, n)
+	case wa.ChatSyncClear:
+		err = a.DB.ClearChatMessages(ctx, sessionID, ev.ChatJID, true)
+	case wa.ChatSyncDelete:
+		err = a.DB.DeleteChatData(ctx, sessionID, ev.ChatJID)
+	case wa.ChatSyncStar:
+		err = a.DB.SetMessageStar(ctx, sessionID, ev.ChatJID, ev.MessageID, ev.Flag)
+	case wa.ChatSyncDeleteForMe:
+		err = a.DB.DeleteMessageRow(ctx, sessionID, ev.ChatJID, ev.MessageID)
+	}
+	if err != nil {
+		a.Logger.Warn("apply chat sync event", "session_id", sessionID, "kind", ev.Kind, "error", err)
 	}
 }
 

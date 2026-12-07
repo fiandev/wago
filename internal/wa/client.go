@@ -35,7 +35,32 @@ const (
 	EventStreamError          EventKind = "stream_error"
 	EventClientOutdated       EventKind = "client_outdated"
 	EventMessage              EventKind = "message"
+	EventChatSync             EventKind = "chat_sync"
 )
+
+// ChatSyncKind identifies an app-state chat/message sync update from WhatsApp.
+type ChatSyncKind string
+
+const (
+	ChatSyncPin         ChatSyncKind = "pin"
+	ChatSyncMute        ChatSyncKind = "mute"
+	ChatSyncArchive     ChatSyncKind = "archive"
+	ChatSyncMarkRead    ChatSyncKind = "mark_read"
+	ChatSyncClear       ChatSyncKind = "clear"
+	ChatSyncDelete      ChatSyncKind = "delete"
+	ChatSyncStar        ChatSyncKind = "star"
+	ChatSyncDeleteForMe ChatSyncKind = "delete_for_me"
+)
+
+// ChatSyncEvent carries an app-state mutation for chat metadata or message stars/deletions.
+type ChatSyncEvent struct {
+	Kind      ChatSyncKind
+	ChatJID   string
+	MessageID string
+	Flag      bool
+	Until     *int64
+	Timestamp int64
+}
 
 // Event carries a normalized session lifecycle event from a SessionClient.
 type Event struct {
@@ -50,6 +75,7 @@ type Event struct {
 	IsAccountLocked bool
 	CleanShutdown   bool
 	Message         *model.MessageEventData
+	ChatSync        *ChatSyncEvent
 	Offline         bool
 }
 
@@ -98,6 +124,21 @@ type SessionClient interface {
 	SendDocument(ctx context.Context, to string, params model.SendMediaPayload) (string, error)
 	SendSticker(ctx context.Context, to string, params model.SendMediaPayload) (string, error)
 	SendRichMessage(ctx context.Context, to string, payload any) (string, error)
+
+	GetBlocklist(ctx context.Context) ([]string, error)
+	UpdateBlocklist(ctx context.Context, jid string, block bool) error
+	RejectCall(ctx context.Context, from, callID string) error
+
+	SendChatState(ctx context.Context, to string, state model.ChatStateType) error
+	ArchiveChat(ctx context.Context, chatJID string, archived bool, last *model.MessageKeyRef) error
+	PinChat(ctx context.Context, chatJID string, pinned bool) error
+	MuteChat(ctx context.Context, chatJID string, muted bool, untilUnix *int64) error
+	MarkChatRead(ctx context.Context, chatJID string, read bool, last *model.MessageKeyRef) error
+	ClearChat(ctx context.Context, chatJID string, keepStarred bool, last *model.MessageKeyRef) error
+	DeleteChat(ctx context.Context, chatJID string, last *model.MessageKeyRef) error
+	SetDisappearing(ctx context.Context, chatJID string, seconds uint32) error
+	StarMessage(ctx context.Context, chatJID, senderJID, messageID string, fromMe, starred bool) error
+	DeleteMessageForMe(ctx context.Context, chatJID, senderJID, messageID string, fromMe bool, ts int64) error
 }
 
 // Driver opens per-session WhatsApp Web clients and resets unlinked device stores.
@@ -255,6 +296,89 @@ func (w *whatsmeowClient) installHandler() {
 				Kind:    EventMessage,
 				Message: msgData,
 				Offline: evt.Info.Timestamp.Before(time.Now().Add(-30 * time.Second)),
+			})
+		case *events.Pin:
+			if evt.Action != nil {
+				w.onEvent(Event{
+					Kind: EventChatSync,
+					ChatSync: &ChatSyncEvent{
+						Kind: ChatSyncPin, ChatJID: evt.JID.String(),
+						Flag: evt.Action.GetPinned(), Timestamp: evt.Timestamp.Unix(),
+					},
+				})
+			}
+		case *events.Mute:
+			if evt.Action != nil {
+				var until *int64
+				if evt.Action.GetMuted() {
+					v := evt.Action.GetMuteEndTimestamp()
+					if v > 0 {
+						sec := v / 1000
+						until = &sec
+					} else {
+						neg := int64(-1)
+						until = &neg
+					}
+				}
+				w.onEvent(Event{
+					Kind: EventChatSync,
+					ChatSync: &ChatSyncEvent{
+						Kind: ChatSyncMute, ChatJID: evt.JID.String(),
+						Flag: evt.Action.GetMuted(), Until: until,
+					},
+				})
+			}
+		case *events.Archive:
+			if evt.Action != nil {
+				w.onEvent(Event{
+					Kind: EventChatSync,
+					ChatSync: &ChatSyncEvent{
+						Kind: ChatSyncArchive, ChatJID: evt.JID.String(),
+						Flag: evt.Action.GetArchived(),
+					},
+				})
+			}
+		case *events.MarkChatAsRead:
+			if evt.Action != nil {
+				w.onEvent(Event{
+					Kind: EventChatSync,
+					ChatSync: &ChatSyncEvent{
+						Kind: ChatSyncMarkRead, ChatJID: evt.JID.String(),
+						Flag: evt.Action.GetRead(),
+					},
+				})
+			}
+		case *events.ClearChat:
+			w.onEvent(Event{
+				Kind: EventChatSync,
+				ChatSync: &ChatSyncEvent{
+					Kind: ChatSyncClear, ChatJID: evt.JID.String(),
+				},
+			})
+		case *events.DeleteChat:
+			w.onEvent(Event{
+				Kind: EventChatSync,
+				ChatSync: &ChatSyncEvent{
+					Kind: ChatSyncDelete, ChatJID: evt.JID.String(),
+				},
+			})
+		case *events.Star:
+			if evt.Action != nil {
+				w.onEvent(Event{
+					Kind: EventChatSync,
+					ChatSync: &ChatSyncEvent{
+						Kind: ChatSyncStar, ChatJID: evt.ChatJID.String(),
+						MessageID: evt.MessageID, Flag: evt.Action.GetStarred(),
+					},
+				})
+			}
+		case *events.DeleteForMe:
+			w.onEvent(Event{
+				Kind: EventChatSync,
+				ChatSync: &ChatSyncEvent{
+					Kind: ChatSyncDeleteForMe, ChatJID: evt.ChatJID.String(),
+					MessageID: evt.MessageID,
+				},
 			})
 		}
 	})

@@ -17,17 +17,17 @@ import (
 const testSuperadmin = "test-superadmin-token"
 
 type fakeClient struct {
-	mu           sync.RWMutex
-	onEvent      func(wa.Event)
-	connected    atomic.Bool
-	loggedIn     atomic.Bool
-	linked       atomic.Bool
-	autoRecon    atomic.Bool
-	phone        string
-	pushName     string
-	lid          string
-	pairCode     string
-	qrCode       string
+	mu                sync.RWMutex
+	onEvent           func(wa.Event)
+	connected         atomic.Bool
+	loggedIn          atomic.Bool
+	linked            atomic.Bool
+	autoRecon         atomic.Bool
+	phone             string
+	pushName          string
+	lid               string
+	pairCode          string
+	qrCode            string
 	autoEmitQR        bool
 	autoConnect       bool
 	sendErr           error
@@ -51,6 +51,10 @@ type fakeClient struct {
 	sentDocuments     []model.SendMediaPayload
 	sentStickers      []model.SendMediaPayload
 	sentRich          []any
+	blocked           []string
+	rejectedCalls     []string
+	chatStates        []string
+	chatActions       []string
 }
 
 type fakeSendTextCall struct {
@@ -435,4 +439,107 @@ func doJSON(t *testing.T, srv *Server, method, path, token string, body any) (*h
 	var out map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &out)
 	return rec, out
+}
+
+func (f *fakeClient) GetBlocklist(_ context.Context) ([]string, error) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	return append([]string{}, f.blocked...), nil
+}
+
+func (f *fakeClient) UpdateBlocklist(_ context.Context, jid string, block bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return f.sendErr
+	}
+	for i, b := range f.blocked {
+		if b == jid {
+			if !block {
+				f.blocked = append(f.blocked[:i], f.blocked[i+1:]...)
+			}
+			return nil
+		}
+	}
+	if block {
+		f.blocked = append(f.blocked, jid)
+	}
+	return nil
+}
+
+func (f *fakeClient) RejectCall(_ context.Context, from, callID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.rejectedCalls = append(f.rejectedCalls, from+"|"+callID)
+	return nil
+}
+
+func (f *fakeClient) SendChatState(_ context.Context, to string, state model.ChatStateType) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.chatStates = append(f.chatStates, to+"|"+string(state))
+	return nil
+}
+
+func (f *fakeClient) ArchiveChat(_ context.Context, chatJID string, archived bool, _ *model.MessageKeyRef) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.chatActions = append(f.chatActions, "archive:"+chatJID)
+	return nil
+}
+
+func (f *fakeClient) PinChat(_ context.Context, chatJID string, pinned bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.chatActions = append(f.chatActions, "pin:"+chatJID)
+	return nil
+}
+
+func (f *fakeClient) MuteChat(_ context.Context, chatJID string, muted bool, _ *int64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.chatActions = append(f.chatActions, "mute:"+chatJID)
+	return nil
+}
+
+func (f *fakeClient) MarkChatRead(_ context.Context, chatJID string, read bool, _ *model.MessageKeyRef) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.chatActions = append(f.chatActions, "read:"+chatJID)
+	return nil
+}
+
+func (f *fakeClient) ClearChat(_ context.Context, chatJID string, keepStarred bool, _ *model.MessageKeyRef) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.chatActions = append(f.chatActions, "clear:"+chatJID)
+	return nil
+}
+
+func (f *fakeClient) DeleteChat(_ context.Context, chatJID string, _ *model.MessageKeyRef) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.chatActions = append(f.chatActions, "delete:"+chatJID)
+	return nil
+}
+
+func (f *fakeClient) SetDisappearing(_ context.Context, chatJID string, _ uint32) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.chatActions = append(f.chatActions, "disappearing:"+chatJID)
+	return nil
+}
+
+func (f *fakeClient) StarMessage(_ context.Context, chatJID, _, messageID string, _, _ bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.chatActions = append(f.chatActions, "star:"+chatJID+"|"+messageID)
+	return nil
+}
+
+func (f *fakeClient) DeleteMessageForMe(_ context.Context, chatJID, _, messageID string, _ bool, _ int64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.chatActions = append(f.chatActions, "delete_for_me:"+chatJID+"|"+messageID)
+	return nil
 }

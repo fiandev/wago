@@ -77,6 +77,10 @@ func (d *DB) Migrate(ctx context.Context) error {
 		}
 	}
 
+	if err := d.migrateChatTables(ctx); err != nil {
+		return err
+	}
+
 	if applied == 0 {
 		if _, err := d.ExecContext(ctx,
 			d.Rebind("INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)"),
