@@ -41,10 +41,18 @@ type Config struct {
 	ReconnectMaxStuckSecs int64
 	SessionStartupStagger time.Duration
 	StaleSocketSecs       uint64
-	DeviceOS              string
-	DevicePlatform        string
-	DeviceVersion         string
-	WorkerThreadsHint     int
+	DeviceOS                string
+	DevicePlatform          string
+	DeviceVersion           string
+	WorkerThreadsHint       int
+	WebhookRetryMaxAttempts int
+	WebhookRetryOn4xx       bool
+	WebhookDLQCapacity      int
+	WebhookWorkers          int
+	AutoPresenceOnSend      bool
+	AutoPresenceDelayMs     int
+	MessageHistoryEnabled   bool
+	LinkPreviewTimeoutMs    int
 }
 
 // CLIResult holds the outcome of parsing command-line arguments.
@@ -184,34 +192,70 @@ func Load() (*Config, error) {
 	staleSocketSecs := envNonNegativeInt("STALE_SOCKET_SECS", 150)
 	workerHint := envNonNegativeInt("WA_RS_WORKER_THREADS", 0)
 
+	whMaxAttempts := envPositiveInt("WEBHOOK_RETRY_MAX_ATTEMPTS", 3)
+	whRetryOn4xx, err := envBool("WEBHOOK_RETRY_ON_4XX", true)
+	if err != nil {
+		return nil, fmt.Errorf("invalid WEBHOOK_RETRY_ON_4XX: %w", err)
+	}
+	whDLQCap := envPositiveInt("WEBHOOK_DLQ_CAPACITY", 100)
+	whWorkers := envPositiveInt("WEBHOOK_WORKERS", 16)
+
+	autoPresence, err := envBool("AUTO_PRESENCE_ON_SEND", false)
+	if err != nil {
+		return nil, fmt.Errorf("invalid AUTO_PRESENCE_ON_SEND: %w", err)
+	}
+	autoPresenceDelay := envNonNegativeInt("AUTO_PRESENCE_DELAY_MS", 1200)
+	if autoPresenceDelay > 10000 {
+		autoPresenceDelay = 10000
+	}
+	msgHistory, err := envBool("MESSAGE_HISTORY_ENABLED", true)
+	if err != nil {
+		return nil, fmt.Errorf("invalid MESSAGE_HISTORY_ENABLED: %w", err)
+	}
+	lpTimeout := envPositiveInt("LINK_PREVIEW_PAGE_TIMEOUT_MS", 5000)
+	if lpTimeout < 1000 {
+		lpTimeout = 1000
+	}
+	if lpTimeout > 30000 {
+		lpTimeout = 30000
+	}
+
 	return &Config{
-		Port:                  port,
-		DatabaseURL:           dbURL,
-		SQLitePath:            sqlitePath,
-		WhatsAppStoragePath:   storagePath,
-		PublicBaseURL:         strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL")),
-		SuperadminToken:       superadmin,
-		SuperadminGenerated:   superadminGen,
-		JWTSecret:             jwtSecret,
-		JWTGenerated:          jwtGen,
-		CORSAllowedOrigins:    corsOrigins,
-		RateLimitEnabled:      rateEnabled,
-		RateLimitPerSecond:    ratePerSec,
-		RateLimitBurst:        rateBurst,
-		LogLevel:              parseLogLevel(),
-		LogJSON:               strings.EqualFold(strings.TrimSpace(os.Getenv("LOG_FORMAT")), "json"),
-		ProxyURL:              strings.TrimSpace(os.Getenv("WA_PROXY")),
-		RunAs:                 strings.TrimSpace(os.Getenv("WAXUM_RUN_AS")),
-		AccountLockBackoff:    parseInt64Schedule(os.Getenv("ACCOUNT_LOCK_BACKOFF_SECS"), []int64{300, 900, 3600}),
-		ReconnectWatchdogPoll: time.Duration(watchdogPollMs) * time.Millisecond,
-		ReconnectMaxAttempts:  uint32(maxAttempts),
-		ReconnectMaxStuckSecs: int64(maxStuckSecs),
-		SessionStartupStagger: time.Duration(staggerMs) * time.Millisecond,
-		StaleSocketSecs:       uint64(staleSocketSecs),
-		DeviceOS:              envOr("WA_DEVICE_OS", "Windows"),
-		DevicePlatform:        envOr("WA_DEVICE_PLATFORM", "desktop"),
-		DeviceVersion:         strings.TrimSpace(os.Getenv("WA_DEVICE_VERSION")),
-		WorkerThreadsHint:     workerHint,
+		Port:                    port,
+		DatabaseURL:             dbURL,
+		SQLitePath:              sqlitePath,
+		WhatsAppStoragePath:     storagePath,
+		PublicBaseURL:           strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL")),
+		SuperadminToken:         superadmin,
+		SuperadminGenerated:     superadminGen,
+		JWTSecret:               jwtSecret,
+		JWTGenerated:            jwtGen,
+		CORSAllowedOrigins:      corsOrigins,
+		RateLimitEnabled:        rateEnabled,
+		RateLimitPerSecond:      ratePerSec,
+		RateLimitBurst:          rateBurst,
+		LogLevel:                parseLogLevel(),
+		LogJSON:                 strings.EqualFold(strings.TrimSpace(os.Getenv("LOG_FORMAT")), "json"),
+		ProxyURL:                strings.TrimSpace(os.Getenv("WA_PROXY")),
+		RunAs:                   strings.TrimSpace(os.Getenv("WAXUM_RUN_AS")),
+		AccountLockBackoff:      parseInt64Schedule(os.Getenv("ACCOUNT_LOCK_BACKOFF_SECS"), []int64{300, 900, 3600}),
+		ReconnectWatchdogPoll:   time.Duration(watchdogPollMs) * time.Millisecond,
+		ReconnectMaxAttempts:    uint32(maxAttempts),
+		ReconnectMaxStuckSecs:   int64(maxStuckSecs),
+		SessionStartupStagger:   time.Duration(staggerMs) * time.Millisecond,
+		StaleSocketSecs:         uint64(staleSocketSecs),
+		DeviceOS:                envOr("WA_DEVICE_OS", "Windows"),
+		DevicePlatform:          envOr("WA_DEVICE_PLATFORM", "desktop"),
+		DeviceVersion:           strings.TrimSpace(os.Getenv("WA_DEVICE_VERSION")),
+		WorkerThreadsHint:       workerHint,
+		WebhookRetryMaxAttempts: whMaxAttempts,
+		WebhookRetryOn4xx:       whRetryOn4xx,
+		WebhookDLQCapacity:      whDLQCap,
+		WebhookWorkers:          whWorkers,
+		AutoPresenceOnSend:      autoPresence,
+		AutoPresenceDelayMs:     autoPresenceDelay,
+		MessageHistoryEnabled:   msgHistory,
+		LinkPreviewTimeoutMs:    lpTimeout,
 	}, nil
 }
 

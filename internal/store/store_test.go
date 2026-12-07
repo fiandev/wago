@@ -132,3 +132,66 @@ func TestSessionsAndTokensStore(t *testing.T) {
 		t.Fatalf("DeleteSession = %v, err=%v", deleted, err)
 	}
 }
+
+func TestWebhooksMessagesAndScheduledStore(t *testing.T) {
+	db := openTestDB(t)
+	ctx := t.Context()
+
+	if _, err := db.CreateSession(ctx, "s-msg", nil, "/tmp/s-msg"); err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+
+	wh := model.WebhookConfig{
+		URL:     "https://example.com/hook",
+		Events:  []model.WebhookEvent{model.EventMessage},
+		Enabled: true,
+	}
+	if err := db.CreateWebhook(ctx, "wh-1", "s-msg", wh); err != nil {
+		t.Fatalf("CreateWebhook: %v", err)
+	}
+	if ok, err := db.EnableWebhook(ctx, "wh-1"); err != nil || !ok {
+		t.Fatalf("EnableWebhook = %v, %v", ok, err)
+	}
+	if err := db.RecordWebhookDLQ(ctx, "s-msg", wh.URL, "message", "{}", "HTTP 500", 3); err != nil {
+		t.Fatalf("RecordWebhookDLQ: %v", err)
+	}
+	if ok, err := db.DeleteWebhook(ctx, "wh-1"); err != nil || !ok {
+		t.Fatalf("DeleteWebhook = %v, %v", ok, err)
+	}
+
+	body := "hello world fts"
+	if err := db.InsertMessage(ctx, MessageRecord{
+		MessageID:    "m-1",
+		SessionID:    "s-msg",
+		ChatJID:      "628111@s.whatsapp.net",
+		SenderJID:    "628111@s.whatsapp.net",
+		Direction:    "in",
+		MsgType:      "text",
+		Body:         &body,
+		MsgTimestamp: time.Now().UTC(),
+	}); err != nil {
+		t.Fatalf("InsertMessage: %v", err)
+	}
+	// Duplicate insert should be ignored cleanly.
+	if err := db.InsertMessage(ctx, MessageRecord{
+		MessageID:    "m-1",
+		SessionID:    "s-msg",
+		ChatJID:      "628111@s.whatsapp.net",
+		SenderJID:    "628111@s.whatsapp.net",
+		Direction:    "in",
+		MsgType:      "text",
+		Body:         &body,
+		MsgTimestamp: time.Now().UTC(),
+	}); err != nil {
+		t.Fatalf("duplicate InsertMessage: %v", err)
+	}
+
+	var matched int
+	if err := db.GetContext(ctx, &matched, `SELECT COUNT(1) FROM messages_fts WHERE messages_fts MATCH 'hello'`); err != nil || matched != 1 {
+		t.Fatalf("FTS5 match count = %d, err=%v", matched, err)
+	}
+
+	if err := db.InsertScheduledMessage(ctx, "sched-1", "s-msg", "text", `{"to":"123","text":"hi"}`, time.Now().UTC().Add(time.Minute)); err != nil {
+		t.Fatalf("InsertScheduledMessage: %v", err)
+	}
+}

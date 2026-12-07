@@ -39,6 +39,7 @@ type SessionRuntime struct {
 	nextSubID   uint64
 
 	newChatMu sync.Mutex
+	RecentIDs *RecentIDs
 }
 
 // NewSessionRuntime initializes a SessionRuntime with waxum defaults.
@@ -48,6 +49,7 @@ func NewSessionRuntime(id, storagePath string) *SessionRuntime {
 		StoragePath: storagePath,
 		status:      model.StatusDisconnected,
 		subscribers: make(map[uint64]chan string),
+		RecentIDs:   NewRecentIDs(defaultRecentIDsCapacity),
 	}
 	sr.AutoReconnectPref.Store(true)
 	return sr

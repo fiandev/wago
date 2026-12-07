@@ -406,12 +406,21 @@ func registerSessionRoutes(api huma.API, a *app.App) {
 						break
 					}
 				}
-				diag.Webhooks = append(diag.Webhooks, WebhookHealth{
+				whHealth := WebhookHealth{
 					ID:               wh.ID,
 					URL:              wh.URL,
 					Enabled:          wh.Enabled,
 					ReceivesMessages: recMsg,
-				})
+				}
+				if a.Webhooks != nil {
+					snap := a.Webhooks.CircuitSnapshot(wh.URL)
+					whHealth.CircuitOpen = snap.Open
+					whHealth.ConsecutiveFailures = snap.Failures
+					whHealth.RetryInSeconds = snap.RetryInSecs
+					whHealth.LastError = snap.LastError
+					whHealth.SkippedWhileSuspended = snap.Skipped
+				}
+				diag.Webhooks = append(diag.Webhooks, whHealth)
 			}
 
 			if rt.IsAlive() {

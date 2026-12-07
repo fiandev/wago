@@ -134,3 +134,56 @@ func TestOpenAPIContractPhase1(t *testing.T) {
 		t.Fatalf("Phase 1 OpenAPI contract failed (%d diffs):\n%s", len(diffs), strings.Join(diffs, "\n"))
 	}
 }
+
+func TestOpenAPIContractPhase2(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "api", "openapi.json"))
+	if err != nil {
+		t.Fatalf("read api/openapi.json: %v", err)
+	}
+	var frozen frozenSpec
+	if err := json.Unmarshal(raw, &frozen); err != nil {
+		t.Fatalf("parse api/openapi.json: %v", err)
+	}
+
+	phase2Ops := map[string]bool{
+		"list_webhooks":            true,
+		"register_webhook":         true,
+		"unregister_webhook":       true,
+		"reenable_webhook":         true,
+		"list_webhook_dlq":         true,
+		"replay_webhook_dlq_entry": true,
+		"send_text":                true,
+		"send_location":            true,
+		"send_contact":             true,
+		"send_poll":                true,
+		"edit_message":             true,
+		"revoke_message":           true,
+		"send_reaction":            true,
+		"mark_as_read":             true,
+		"send_pin_message":         true,
+		"forward_message":          true,
+	}
+
+	phase2Paths := make(map[string]map[string]frozenOperation)
+	count := 0
+	for path, methods := range frozen.Paths {
+		for method, op := range methods {
+			if phase2Ops[op.OperationID] {
+				if phase2Paths[path] == nil {
+					phase2Paths[path] = make(map[string]frozenOperation)
+				}
+				phase2Paths[path][method] = op
+				count++
+			}
+		}
+	}
+	if count != len(phase2Ops) {
+		t.Fatalf("expected %d Phase 2 operations in frozen spec, got %d", len(phase2Ops), count)
+	}
+
+	srv, _ := newTestServer(t)
+	diffs := checkOpenAPIContract(frozenSpec{OpenAPI: frozen.OpenAPI, Paths: phase2Paths}, srv.API.OpenAPI())
+	if len(diffs) > 0 {
+		t.Fatalf("Phase 2 OpenAPI contract failed (%d diffs):\n%s", len(diffs), strings.Join(diffs, "\n"))
+	}
+}

@@ -49,6 +49,24 @@ COMPLETED_ROUTES = {
     ("GET", "/api/v1/tokens"),
     ("POST", "/api/v1/tokens"),
     ("POST", "/api/v1/tokens/{id}/revoke"),
+    # Phase 2: webhooks (6)
+    ("GET", "/api/v1/sessions/{session_id}/webhooks"),
+    ("POST", "/api/v1/sessions/{session_id}/webhooks"),
+    ("DELETE", "/api/v1/sessions/{session_id}/webhooks/{webhook_id}"),
+    ("POST", "/api/v1/sessions/{session_id}/webhooks/{webhook_id}/enable"),
+    ("GET", "/api/v1/sessions/{session_id}/webhooks/dlq"),
+    ("POST", "/api/v1/sessions/{session_id}/webhooks/dlq/{entry_id}/replay"),
+    # Phase 2: core messages (10)
+    ("POST", "/api/v1/sessions/{session_id}/messages/text"),
+    ("POST", "/api/v1/sessions/{session_id}/messages/location"),
+    ("POST", "/api/v1/sessions/{session_id}/messages/contact"),
+    ("POST", "/api/v1/sessions/{session_id}/messages/poll"),
+    ("POST", "/api/v1/sessions/{session_id}/messages/edit"),
+    ("POST", "/api/v1/sessions/{session_id}/messages/revoke"),
+    ("POST", "/api/v1/sessions/{session_id}/messages/react"),
+    ("POST", "/api/v1/sessions/{session_id}/messages/read"),
+    ("POST", "/api/v1/sessions/{session_id}/messages/pin"),
+    ("POST", "/api/v1/sessions/{session_id}/messages/forward"),
 }
 
 

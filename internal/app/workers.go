@@ -8,8 +8,11 @@ import (
 	"github.com/fiandev/wago/internal/model"
 )
 
-// StartWorkers launches startup staggered reconnect and the reconnect/stale-socket watchdog.
+// StartWorkers launches the webhook dispatcher, startup staggered reconnect, and the reconnect/stale-socket watchdog.
 func (a *App) StartWorkers(ctx context.Context) {
+	if a.Webhooks != nil {
+		go a.Webhooks.Start(ctx)
+	}
 	go a.reconnectAllOnStartup(ctx)
 	go a.runReconnectWatchdog(ctx)
 }

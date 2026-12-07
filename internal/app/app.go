@@ -14,6 +14,7 @@ import (
 	"github.com/fiandev/wago/internal/security"
 	"github.com/fiandev/wago/internal/store"
 	"github.com/fiandev/wago/internal/wa"
+	"github.com/fiandev/wago/internal/webhook"
 )
 
 // App holds shared process dependencies wired into HTTP handlers and workers.
@@ -25,6 +26,7 @@ type App struct {
 	Auth     *security.JWTAuth
 	Driver   wa.Driver
 	Sessions *SessionRegistry
+	Webhooks *webhook.Dispatcher
 	Version  string
 
 	rootMu     sync.Mutex
@@ -52,6 +54,40 @@ func NewWithDriver(cfg *config.Config, logger *slog.Logger, db *store.DB, reg *m
 		rootCtx:    ctx,
 		rootCancel: cancel,
 	}
+	a.Webhooks = webhook.NewDispatcher(webhook.Config{
+		MaxAttempts: cfg.WebhookRetryMaxAttempts,
+		RetryOn4xx:  cfg.WebhookRetryOn4xx,
+		DLQCapacity: cfg.WebhookDLQCapacity,
+		Workers:     cfg.WebhookWorkers,
+		Logger:      logger,
+		OnDLQ: func(dlqCtx context.Context, sessionID, url, event, payload, lastErr string, attempts int) {
+			if db != nil {
+				if err := db.RecordWebhookDLQ(dlqCtx, sessionID, url, event, payload, lastErr, attempts); err != nil {
+					logger.Warn("record webhook dlq", "session_id", sessionID, "error", err)
+				}
+			}
+		},
+		OnEvent: func(sessionID, _ string, noteJSON string) {
+			if rt := a.Sessions.Get(sessionID); rt != nil {
+				rt.BroadcastEvent(noteJSON)
+			}
+		},
+		OnDelivered: func(result string) {
+			if reg != nil {
+				reg.WebhookDeliveriesTotal.WithLabelValues(result).Inc()
+			}
+		},
+		OnDropped: func(reason string) {
+			if reg != nil {
+				reg.WebhookDeliveriesTotal.WithLabelValues("dropped_" + reason).Inc()
+			}
+		},
+		OnQueueDepth: func(depth int) {
+			if reg != nil {
+				reg.WebhookQueueDepth.Set(float64(depth))
+			}
+		},
+	})
 	if reg != nil {
 		reg.SetScrapeHook(a.refreshMetrics)
 	}
@@ -83,6 +119,10 @@ func (a *App) refreshMetrics(reg *metrics.Registry) {
 	reg.SessionsTotal.Set(total)
 	reg.SessionsLive.Set(live)
 	reg.PruneStaleSessions(current)
+	if a.Webhooks != nil {
+		reg.WebhookCircuitsOpen.Set(float64(a.Webhooks.OpenCircuitsCount()))
+		reg.WebhookQueueDepth.Set(float64(a.Webhooks.QueueDepth()))
+	}
 
 	if threads, ok := readProcThreads(); ok {
 		reg.ProcessThreads.Set(float64(threads))

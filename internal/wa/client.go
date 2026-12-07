@@ -34,6 +34,7 @@ const (
 	EventOfflineSyncCompleted EventKind = "offline_sync_completed"
 	EventStreamError          EventKind = "stream_error"
 	EventClientOutdated       EventKind = "client_outdated"
+	EventMessage              EventKind = "message"
 )
 
 // Event carries a normalized session lifecycle event from a SessionClient.
@@ -48,6 +49,8 @@ type Event struct {
 	Reason          string
 	IsAccountLocked bool
 	CleanShutdown   bool
+	Message         *model.MessageEventData
+	Offline         bool
 }
 
 // ClientStats holds diagnostic counters for a live SessionClient.
@@ -73,6 +76,19 @@ type SessionClient interface {
 	DeviceInfo() model.DeviceInfo
 	Stats() ClientStats
 	ResolveLID(ctx context.Context, jid string) string
+
+	SendText(ctx context.Context, to string, params model.SendTextParams) (string, error)
+	EditMessage(ctx context.Context, to, messageID, text string) (string, error)
+	SendReaction(ctx context.Context, to, messageID, emoji string) (string, error)
+	RevokeMessage(ctx context.Context, to, messageID string, originalSender *string) error
+	MarkAsRead(ctx context.Context, chatJID string, sender *string, messageIDs []string) error
+	SendPinMessage(ctx context.Context, chatJID, messageID string, durationSeconds int64) (string, error)
+	ForwardTextMessage(ctx context.Context, to, text string) (string, error)
+	SendLocation(ctx context.Context, to string, params model.SendLocationParams) (string, error)
+	SendContact(ctx context.Context, to string, params model.SendContactParams) (string, error)
+	SendPoll(ctx context.Context, to string, params model.SendPollParams) (string, error)
+	SendComposing(ctx context.Context, to string) error
+	GetGroupParticipants(ctx context.Context, groupJID string) ([]string, error)
 }
 
 // Driver opens per-session WhatsApp Web clients and resets unlinked device stores.
@@ -225,6 +241,12 @@ func (w *whatsmeowClient) installHandler() {
 			w.onEvent(Event{Kind: EventClientOutdated})
 		case *events.Message:
 			w.messagesRecv.Add(1)
+			msgData := normalizeInboundMessage(context.Background(), w.client, evt)
+			w.onEvent(Event{
+				Kind:    EventMessage,
+				Message: msgData,
+				Offline: evt.Info.Timestamp.Before(time.Now().Add(-30 * time.Second)),
+			})
 		}
 	})
 }

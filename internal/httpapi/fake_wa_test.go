@@ -28,8 +28,27 @@ type fakeClient struct {
 	lid          string
 	pairCode     string
 	qrCode       string
-	autoEmitQR   bool
-	autoConnect  bool
+	autoEmitQR        bool
+	autoConnect       bool
+	sendErr           error
+	nextMsgSeq        atomic.Int64
+	groupParticipants []string
+	sentTexts         []fakeSendTextCall
+	editedMsgs        []string
+	reactions         []string
+	revokedMsgs       []string
+	readReceipts      []string
+	pinnedMsgs        []string
+	forwardedMsgs     []string
+	locations         []string
+	contacts          []string
+	polls             []string
+	composingTo       []string
+}
+
+type fakeSendTextCall struct {
+	To     string
+	Params model.SendTextParams
 }
 
 func (f *fakeClient) Connect(ctx context.Context) error {
@@ -118,6 +137,132 @@ func (f *fakeClient) Stats() wa.ClientStats {
 }
 
 func (f *fakeClient) ResolveLID(_ context.Context, jid string) string { return jid }
+
+func (f *fakeClient) nextID(prefix string) string {
+	n := f.nextMsgSeq.Add(1)
+	return prefix + "-" + string(rune('0'+n%10))
+}
+
+func (f *fakeClient) SendText(_ context.Context, to string, params model.SendTextParams) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.sentTexts = append(f.sentTexts, fakeSendTextCall{To: to, Params: params})
+	return f.nextID("msg"), nil
+}
+
+func (f *fakeClient) EditMessage(_ context.Context, to, messageID, text string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.editedMsgs = append(f.editedMsgs, to+"|"+messageID+"|"+text)
+	return messageID, nil
+}
+
+func (f *fakeClient) SendReaction(_ context.Context, to, messageID, emoji string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.reactions = append(f.reactions, to+"|"+messageID+"|"+emoji)
+	return f.nextID("react"), nil
+}
+
+func (f *fakeClient) RevokeMessage(_ context.Context, to, messageID string, _ *string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return f.sendErr
+	}
+	f.revokedMsgs = append(f.revokedMsgs, to+"|"+messageID)
+	return nil
+}
+
+func (f *fakeClient) MarkAsRead(_ context.Context, chatJID string, _ *string, messageIDs []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return f.sendErr
+	}
+	f.readReceipts = append(f.readReceipts, chatJID)
+	_ = messageIDs
+	return nil
+}
+
+func (f *fakeClient) SendPinMessage(_ context.Context, chatJID, messageID string, _ int64) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.pinnedMsgs = append(f.pinnedMsgs, chatJID+"|"+messageID)
+	return f.nextID("pin"), nil
+}
+
+func (f *fakeClient) ForwardTextMessage(_ context.Context, to, text string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.forwardedMsgs = append(f.forwardedMsgs, to+"|"+text)
+	return f.nextID("fwd"), nil
+}
+
+func (f *fakeClient) SendLocation(_ context.Context, to string, params model.SendLocationParams) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.locations = append(f.locations, to)
+	_ = params
+	return f.nextID("loc"), nil
+}
+
+func (f *fakeClient) SendContact(_ context.Context, to string, params model.SendContactParams) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.contacts = append(f.contacts, to)
+	_ = params
+	return f.nextID("contact"), nil
+}
+
+func (f *fakeClient) SendPoll(_ context.Context, to string, params model.SendPollParams) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sendErr != nil {
+		return "", f.sendErr
+	}
+	f.polls = append(f.polls, to+"|"+params.Question)
+	return f.nextID("poll"), nil
+}
+
+func (f *fakeClient) SendComposing(_ context.Context, to string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.composingTo = append(f.composingTo, to)
+	return nil
+}
+
+func (f *fakeClient) GetGroupParticipants(_ context.Context, _ string) ([]string, error) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	if len(f.groupParticipants) > 0 {
+		out := make([]string, len(f.groupParticipants))
+		copy(out, f.groupParticipants)
+		return out, nil
+	}
+	return []string{"628111111111@s.whatsapp.net", "628222222222@s.whatsapp.net"}, nil
+}
 
 func (f *fakeClient) simulateLogin(phone, pushName string) {
 	f.mu.Lock()

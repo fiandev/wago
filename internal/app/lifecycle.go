@@ -289,6 +289,9 @@ func (a *App) DeleteSession(ctx context.Context, sessionID string) error {
 		a.teardownClient(rt)
 	}
 	a.Sessions.Remove(sessionID)
+	if a.Webhooks != nil {
+		a.Webhooks.PurgeSession(sessionID)
+	}
 
 	if sp, ok, err := a.DB.GetStoragePath(ctx, sessionID); err == nil && ok && sp != "" {
 		_ = os.RemoveAll(sp)
@@ -501,6 +504,68 @@ func (a *App) handleWAEvent(rt *SessionRuntime, emitter wa.SessionClient, evt wa
 
 	case wa.EventOfflineSyncCompleted:
 		a.broadcastJSONEvent(rt, "offline_sync_completed", map[string]any{})
+
+	case wa.EventMessage:
+		if evt.Message == nil {
+			return
+		}
+		dedupeKey := evt.Message.Chat + "|" + evt.Message.MessageID
+		if !rt.RecentIDs.FirstSighting(dedupeKey) {
+			return
+		}
+		if a.Config.MessageHistoryEnabled && a.DB != nil {
+			dir := "in"
+			if evt.Message.IsFromMe {
+				dir = "out"
+			}
+			sender := evt.Message.From
+			if evt.Message.Participant != nil && *evt.Message.Participant != "" {
+				sender = *evt.Message.Participant
+			}
+			rec := store.MessageRecord{
+				MessageID:       evt.Message.MessageID,
+				SessionID:       rt.ID,
+				ChatJID:         evt.Message.Chat,
+				SenderJID:       sender,
+				Direction:       dir,
+				MsgType:         evt.Message.Type,
+				Body:            evt.Message.Text,
+				MsgTimestamp:    time.Unix(evt.Message.Timestamp, 0).UTC(),
+				QuotedMessageID: evt.Message.QuotedMessageID,
+				QuotedSenderJID: evt.Message.QuotedSenderJID,
+			}
+			if evt.Message.Media != nil {
+				rec.MediaKey = evt.Message.Media.MediaKey
+				rec.FileSHA256 = evt.Message.Media.FileSHA256
+				rec.FileEncSHA256 = evt.Message.Media.FileEncSHA256
+				rec.DirectPath = evt.Message.Media.DirectPath
+				if evt.Message.Media.FileLength != nil {
+					fl := int64(*evt.Message.Media.FileLength)
+					rec.FileLength = &fl
+				}
+				rec.MediaType = evt.Message.Media.MediaType
+				rec.Mimetype = evt.Message.Media.Mimetype
+			}
+			if err := a.DB.InsertMessage(ctx, rec); err != nil {
+				a.Logger.Warn("insert inbound message history", "session_id", rt.ID, "error", err)
+			}
+		}
+		rt.MessagesForwarded.Add(1)
+		rt.LastMessageForwardedAt.Store(now)
+		b, err := json.Marshal(map[string]any{
+			"session_id": rt.ID,
+			"event":      "message",
+			"timestamp":  now,
+			"offline":    evt.Offline,
+			"data":       evt.Message,
+		})
+		if err == nil {
+			payload := string(b)
+			rt.BroadcastEvent(payload)
+			if a.Webhooks != nil {
+				a.Webhooks.Enqueue(rt.ID, "message", rt.GetWebhooks(), payload)
+			}
+		}
 	}
 }
 
@@ -512,7 +577,11 @@ func (a *App) broadcastJSONEvent(rt *SessionRuntime, eventName string, data any)
 		"data":       data,
 	})
 	if err == nil {
-		rt.BroadcastEvent(string(b))
+		payload := string(b)
+		rt.BroadcastEvent(payload)
+		if a.Webhooks != nil {
+			a.Webhooks.Enqueue(rt.ID, eventName, rt.GetWebhooks(), payload)
+		}
 	}
 }
 
@@ -609,8 +678,13 @@ func (a *App) SnapshotOnLogout(ctx context.Context, sessionID, reason string) Ne
 
 // AdmitNewChat enforces the per-session new-chat limit for direct chats and records new ones.
 func (a *App) AdmitNewChat(ctx context.Context, sessionID, resolvedJID, requested string) error {
+	_, err := a.admitNewChatForSend(ctx, sessionID, resolvedJID, requested)
+	return err
+}
+
+func (a *App) admitNewChatForSend(ctx context.Context, sessionID, resolvedJID, requested string) (bool, error) {
 	if !model.IsDirectChat(resolvedJID) {
-		return nil
+		return false, nil
 	}
 	jids := []string{resolvedJID}
 	if parsed, err := model.ParseJID(requested); err == nil && parsed.String() != resolvedJID {
@@ -624,10 +698,10 @@ func (a *App) AdmitNewChat(ctx context.Context, sessionID, resolvedJID, requeste
 	known, err := a.DB.ChatKnown(ctx, sessionID, jids)
 	if err != nil {
 		a.Logger.Warn("new-chat lookup failed; allowing send", "session_id", sessionID, "error", err)
-		return nil
+		return false, nil
 	}
 	if known {
-		return nil
+		return false, nil
 	}
 
 	now := time.Now().UTC().Unix()
@@ -635,7 +709,7 @@ func (a *App) AdmitNewChat(ctx context.Context, sessionID, resolvedJID, requeste
 		started, err := a.DB.NewChatsStartedSince(ctx, sessionID, now-winHours*3600)
 		if err == nil {
 			if retryAfter, exceeded := RetryAfterNewChat(started, now, maxNew, winHours); exceeded {
-				return &model.NewChatLimitError{
+				return false, &model.NewChatLimitError{
 					MaxNewChats:    maxNew,
 					WindowHours:    winHours,
 					RetryAfterSecs: retryAfter,
@@ -645,7 +719,7 @@ func (a *App) AdmitNewChat(ctx context.Context, sessionID, resolvedJID, requeste
 	}
 
 	_ = a.DB.RecordNewChat(ctx, sessionID, resolvedJID, now)
-	return nil
+	return true, nil
 }
 
 // CheckChatExists checks whether sessionID has stored history with rawJID.
