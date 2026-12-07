@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/fiandev/wago/internal/cloud"
 	"github.com/fiandev/wago/internal/config"
 	"github.com/fiandev/wago/internal/metrics"
 	"github.com/fiandev/wago/internal/security"
@@ -25,6 +27,7 @@ type App struct {
 	Metrics  *metrics.Registry
 	Auth     *security.JWTAuth
 	Driver   wa.Driver
+	Cloud    *cloud.Factory
 	Sessions *SessionRegistry
 	Webhooks *webhook.Dispatcher
 	Version  string
@@ -46,12 +49,18 @@ func New(cfg *config.Config, logger *slog.Logger, db *store.DB, reg *metrics.Reg
 func NewWithDriver(cfg *config.Config, logger *slog.Logger, db *store.DB, reg *metrics.Registry, driver wa.Driver, version string) *App {
 	ctx, cancel := context.WithCancel(context.Background())
 	a := &App{
-		Config:     cfg,
-		Logger:     logger,
-		DB:         db,
-		Metrics:    reg,
-		Auth:       security.NewJWTAuth(cfg.JWTSecret, cfg.SuperadminToken),
-		Driver:     driver,
+		Config:  cfg,
+		Logger:  logger,
+		DB:      db,
+		Metrics: reg,
+		Auth:    security.NewJWTAuth(cfg.JWTSecret, cfg.SuperadminToken),
+		Driver:  driver,
+		Cloud: cloud.NewFactory(cloud.Config{
+			BaseURL:          cfg.WhatsAppCloudGraphBaseURL,
+			Version:          cfg.WhatsAppCloudAPIVersion,
+			Timeout:          time.Duration(cfg.WhatsAppCloudTimeoutMS) * time.Millisecond,
+			MaxResponseBytes: cfg.WhatsAppCloudMaxResponseBytes,
+		}),
 		Sessions:   NewSessionRegistry(),
 		Version:    version,
 		rootCtx:    ctx,

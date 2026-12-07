@@ -23,6 +23,13 @@ func newTestServer(t *testing.T) (*Server, *app.App) {
 }
 
 func newTestServerWithDriver(t *testing.T, drv wa.Driver) (*Server, *app.App) {
+	return newTestServerWithConfig(t, drv, nil)
+}
+
+// newTestServerWithConfig is the shared constructor: mutate the base config
+// before the store and App are built (used by the Cloud test suite to point
+// the Graph client at an httptest server).
+func newTestServerWithConfig(t *testing.T, drv wa.Driver, mutate func(*config.Config)) (*Server, *app.App) {
 	t.Helper()
 	t.Setenv("WAXUM_DISABLE_IPAPI", "1")
 	t.Setenv("WA_LOCATION_CODE", "ID")
@@ -43,6 +50,9 @@ func newTestServerWithDriver(t *testing.T, drv wa.Driver) (*Server, *app.App) {
 		StaleSocketSecs:       150,
 		DeviceOS:              "Windows",
 		DevicePlatform:        "desktop",
+	}
+	if mutate != nil {
+		mutate(cfg)
 	}
 	db, err := store.Open(t.Context(), cfg)
 	if err != nil {
