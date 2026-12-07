@@ -18,29 +18,30 @@ import (
 
 // Config holds process-wide configuration loaded from environment variables and CLI flags.
 type Config struct {
-	Port                  int
-	DatabaseURL           string
-	SQLitePath            string
-	WhatsAppStoragePath   string
-	PublicBaseURL         string
-	SuperadminToken       string
-	SuperadminGenerated   bool
-	JWTSecret             string
-	JWTGenerated          bool
-	CORSAllowedOrigins    []string
-	RateLimitEnabled      bool
-	RateLimitPerSecond    int
-	RateLimitBurst        int
-	LogLevel              slog.Level
-	LogJSON               bool
-	ProxyURL              string
-	RunAs                 string
-	AccountLockBackoff    []int64
-	ReconnectWatchdogPoll time.Duration
-	ReconnectMaxAttempts  uint32
-	ReconnectMaxStuckSecs int64
-	SessionStartupStagger time.Duration
-	StaleSocketSecs       uint64
+	Port                    int
+	DatabaseURL             string
+	SQLitePath              string
+	WhatsAppStoragePath     string
+	PublicBaseURL           string
+	SuperadminToken         string
+	SuperadminGenerated     bool
+	JWTSecret               string
+	JWTGenerated            bool
+	CORSAllowedOrigins      []string
+	RateLimitEnabled        bool
+	RateLimitPerSecond      int
+	RateLimitBurst          int
+	LogLevel                slog.Level
+	LogJSON                 bool
+	ProxyURL                string
+	RunAs                   string
+	AccountLockBackoff      []int64
+	ReconnectWatchdogPoll   time.Duration
+	BlastPoll               time.Duration
+	ReconnectMaxAttempts    uint32
+	ReconnectMaxStuckSecs   int64
+	SessionStartupStagger   time.Duration
+	StaleSocketSecs         uint64
 	DeviceOS                string
 	DevicePlatform          string
 	DeviceVersion           string
@@ -187,6 +188,7 @@ func Load() (*Config, error) {
 	}
 
 	watchdogPollMs := envPositiveInt("RECONNECT_WATCHDOG_POLL_MS", 30000)
+	blastPollMs := envPositiveInt("BLAST_POLL_MS", 1000)
 	maxAttempts := envPositiveInt("RECONNECT_MAX_ATTEMPTS", 10)
 	maxStuckSecs := envPositiveInt("RECONNECT_MAX_STUCK_SECS", 600)
 	staggerMs := envNonNegativeInt("SESSION_STARTUP_STAGGER_MS", 500)
@@ -242,6 +244,7 @@ func Load() (*Config, error) {
 		RunAs:                   strings.TrimSpace(os.Getenv("WAXUM_RUN_AS")),
 		AccountLockBackoff:      parseInt64Schedule(os.Getenv("ACCOUNT_LOCK_BACKOFF_SECS"), []int64{300, 900, 3600}),
 		ReconnectWatchdogPoll:   time.Duration(watchdogPollMs) * time.Millisecond,
+		BlastPoll:               time.Duration(blastPollMs) * time.Millisecond,
 		ReconnectMaxAttempts:    uint32(maxAttempts),
 		ReconnectMaxStuckSecs:   int64(maxStuckSecs),
 		SessionStartupStagger:   time.Duration(staggerMs) * time.Millisecond,

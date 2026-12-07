@@ -29,6 +29,9 @@ type App struct {
 	Webhooks *webhook.Dispatcher
 	Version  string
 
+	sendMu       sync.RWMutex
+	sendHandlers map[string]SendHandler
+
 	rootMu     sync.Mutex
 	rootCtx    context.Context
 	rootCancel context.CancelFunc

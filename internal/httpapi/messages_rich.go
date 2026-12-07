@@ -17,6 +17,10 @@ func registerRichSend[T any](
 	opID, path, schedKind, msgType string,
 	extract func(T) (to string, sendAt, body, replyTo *string, admitNewChat bool),
 ) {
+	registerSendDispatch(api, a, schedKind, func(ctx context.Context, sid string, body T) (model.SendResponse, error) {
+		to, _, text, replyTo, admit := extract(body)
+		return a.SendRich(ctx, sid, to, msgType, body, text, replyTo, admit)
+	})
 	huma.Register(api, huma.Operation{
 		OperationID: opID,
 		Method:      http.MethodPost,

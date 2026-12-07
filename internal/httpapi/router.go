@@ -99,6 +99,7 @@ func NewRouter(a *app.App) *Server {
 	registerWebhookRoutes(api, a)
 	registerMessageRoutes(api, a)
 	registerMediaRoutes(api, a)
+	registerBlastRoutes(api, a)
 
 	// Mount apiRouter at root so Huma paths (/api/v1/...) match api/openapi.json verbatim.
 	r.Mount("/", apiRouter)

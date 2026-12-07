@@ -15,6 +15,7 @@ func (a *App) StartWorkers(ctx context.Context) {
 	}
 	go a.reconnectAllOnStartup(ctx)
 	go a.runReconnectWatchdog(ctx)
+	go a.RunBlastWorker(ctx)
 }
 
 // Shutdown cancels background/session contexts and disconnects all active WhatsApp clients.

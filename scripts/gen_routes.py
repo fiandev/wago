@@ -101,6 +101,12 @@ COMPLETED_ROUTES = {
     ("GET", "/api/v1/sessions/{session_id}/messages/search"),
     ("GET", "/api/v1/sessions/{session_id}/messages"),
     ("GET", "/api/v1/sessions/{session_id}/messages/chat/{chat_jid}"),
+    # Phase 4: blast (5)
+    ("POST", "/api/v1/sessions/{session_id}/blast"),
+    ("GET", "/api/v1/sessions/{session_id}/blasts"),
+    ("GET", "/api/v1/sessions/{session_id}/blasts/{id}"),
+    ("POST", "/api/v1/sessions/{session_id}/blasts/{id}/cancel"),
+    ("GET", "/api/v1/sessions/{session_id}/blasts/{id}/recipients"),
 }
 
 

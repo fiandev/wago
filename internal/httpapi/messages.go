@@ -152,6 +152,7 @@ type SendStickerRequest struct {
 }
 
 func registerMessageRoutes(api huma.API, a *app.App) {
+	registerBasicSendDispatch(api, a)
 	sec := []map[string][]string{{"bearerAuth": {}}}
 
 	// 1. POST /api/v1/sessions/{session_id}/messages/text
