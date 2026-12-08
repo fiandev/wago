@@ -206,6 +206,9 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 	}) (*struct {
 		Body model.SendResponse
 	}, error) {
+		if err := cloudDeferredMessageOp(ctx, a, input.SessionID, "send_location"); err != nil {
+			return nil, MapError(a.Logger, err)
+		}
 		if sched, err := a.MaybeSchedule(ctx, input.SessionID, "location", input.Body.SendAt, input.Body); err != nil {
 			return nil, MapError(a.Logger, err)
 		} else if sched != nil {
@@ -241,6 +244,9 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 	}) (*struct {
 		Body model.SendResponse
 	}, error) {
+		if err := cloudDeferredMessageOp(ctx, a, input.SessionID, "send_contact"); err != nil {
+			return nil, MapError(a.Logger, err)
+		}
 		if sched, err := a.MaybeSchedule(ctx, input.SessionID, "contact", input.Body.SendAt, input.Body); err != nil {
 			return nil, MapError(a.Logger, err)
 		} else if sched != nil {
@@ -273,6 +279,9 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 	}) (*struct {
 		Body model.SendResponse
 	}, error) {
+		if err := cloudDeferredMessageOp(ctx, a, input.SessionID, "send_poll"); err != nil {
+			return nil, MapError(a.Logger, err)
+		}
 		if sched, err := a.MaybeSchedule(ctx, input.SessionID, "poll", input.Body.SendAt, input.Body); err != nil {
 			return nil, MapError(a.Logger, err)
 		} else if sched != nil {
@@ -310,6 +319,9 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 	}) (*struct {
 		Body model.MessageResponse
 	}, error) {
+		if err := cloudDeferredMessageOp(ctx, a, input.SessionID, "edit_message"); err != nil {
+			return nil, MapError(a.Logger, err)
+		}
 		resp, err := a.EditMessage(ctx, input.SessionID, input.Body.To, input.Body.MessageID, input.Body.Text)
 		if err != nil {
 			return nil, MapError(a.Logger, err)
@@ -332,6 +344,9 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 	}) (*struct {
 		Body SuccessResponse
 	}, error) {
+		if err := cloudDeferredMessageOp(ctx, a, input.SessionID, "revoke_message"); err != nil {
+			return nil, MapError(a.Logger, err)
+		}
 		if err := a.RevokeMessage(ctx, input.SessionID, input.Body.To, input.Body.MessageID, input.Body.OriginalSender); err != nil {
 			return nil, MapError(a.Logger, err)
 		}
@@ -353,6 +368,9 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 	}) (*struct {
 		Body model.SendResponse
 	}, error) {
+		if err := cloudDeferredMessageOp(ctx, a, input.SessionID, "send_reaction"); err != nil {
+			return nil, MapError(a.Logger, err)
+		}
 		resp, err := a.SendReaction(ctx, input.SessionID, input.Body.To, input.Body.MessageID, input.Body.Emoji)
 		if err != nil {
 			return nil, MapError(a.Logger, err)
@@ -375,6 +393,9 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 	}) (*struct {
 		Body SuccessResponse
 	}, error) {
+		if err := cloudDeferredMessageOp(ctx, a, input.SessionID, "mark_as_read"); err != nil {
+			return nil, MapError(a.Logger, err)
+		}
 		if err := a.MarkAsRead(ctx, input.SessionID, input.Body.ChatJID, input.Body.Sender, input.Body.MessageIDs); err != nil {
 			return nil, MapError(a.Logger, err)
 		}
@@ -396,6 +417,9 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 	}) (*struct {
 		Body model.SendResponse
 	}, error) {
+		if err := cloudDeferredMessageOp(ctx, a, input.SessionID, "send_pin_message"); err != nil {
+			return nil, MapError(a.Logger, err)
+		}
 		dur := input.Body.DurationSeconds
 		if dur <= 0 {
 			dur = 7 * 24 * 3600
@@ -422,6 +446,9 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 	}) (*struct {
 		Body model.SendResponse
 	}, error) {
+		if err := cloudDeferredMessageOp(ctx, a, input.SessionID, "forward_message"); err != nil {
+			return nil, MapError(a.Logger, err)
+		}
 		if sched, err := a.MaybeSchedule(ctx, input.SessionID, "forward", input.Body.SendAt, input.Body); err != nil {
 			return nil, MapError(a.Logger, err)
 		} else if sched != nil {

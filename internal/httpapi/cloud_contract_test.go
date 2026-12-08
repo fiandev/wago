@@ -246,7 +246,7 @@ func TestCloudAdditionalPropertiesAccepted(t *testing.T) {
 			"/api/v1/sessions/cloud-main/cloud/connect",
 			`{"waba_id":"w","phone_number_id":"p","access_token":"t","app_secret":"s","webhook_verify_token":"v","totally_unknown_field":{"nested":true}}`,
 		},
-		{"send_template", "/api/v1/sessions/cloud-main/messages/template", `{"to":"628","unknown_extra":[1,2,3]}`},
+		{"send_template", "/api/v1/sessions/cloud-main/messages/template", `{"to":"628","name":"hello_world","language_code":"en_US","unknown_extra":[1,2,3]}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -254,8 +254,8 @@ func TestCloudAdditionalPropertiesAccepted(t *testing.T) {
 			if rec.Code == http.StatusUnprocessableEntity {
 				t.Fatalf("unknown body field rejected with 422: %s", rec.Body.String())
 			}
-			// connect_cloud is implemented; send_template is still a stub.
-			if tc.name == "connect" {
+			// Both operations are implemented; unknown fields must be ignored.
+			if tc.name == "connect" || tc.name == "send_template" {
 				if rec.Code != http.StatusOK {
 					t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
 				}
