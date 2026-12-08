@@ -55,6 +55,42 @@ type fakeClient struct {
 	rejectedCalls     []string
 	chatStates        []string
 	chatActions       []string
+
+	// calls and ext hold state for feature fakes defined in per-feature
+	// fake_*_test.go files; use record/recorded/setExt/getExt.
+	calls []string
+	ext   map[string]any
+}
+
+// record appends a feature call trace such as "LeaveGroup|123@g.us".
+func (f *fakeClient) record(call string) {
+	f.mu.Lock()
+	f.calls = append(f.calls, call)
+	f.mu.Unlock()
+}
+
+// recorded returns a copy of the feature call traces.
+func (f *fakeClient) recorded() []string {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	return append([]string(nil), f.calls...)
+}
+
+// setExt stores arbitrary per-feature fake state.
+func (f *fakeClient) setExt(key string, v any) {
+	f.mu.Lock()
+	if f.ext == nil {
+		f.ext = make(map[string]any)
+	}
+	f.ext[key] = v
+	f.mu.Unlock()
+}
+
+// getExt reads per-feature fake state stored with setExt.
+func (f *fakeClient) getExt(key string) any {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	return f.ext[key]
 }
 
 type fakeSendTextCall struct {

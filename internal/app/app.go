@@ -100,6 +100,7 @@ func NewWithDriver(cfg *config.Config, logger *slog.Logger, db *store.DB, reg *m
 			}
 		},
 	})
+	a.initFeatures()
 	if reg != nil {
 		reg.SetScrapeHook(a.refreshMetrics)
 	}
