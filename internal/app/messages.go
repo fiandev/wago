@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/fiandev/wago/internal/model"
-	"github.com/fiandev/wago/internal/store"
 	"github.com/fiandev/wago/internal/wa"
 )
 
@@ -85,24 +84,15 @@ func (a *App) applyAutoPresence(ctx context.Context, c wa.SessionClient, to stri
 }
 
 func (a *App) recordOutgoingHistory(ctx context.Context, sessionID, msgID, chatJID, msgType string, body, quotedID, quotedSender *string) {
-	if !a.Config.MessageHistoryEnabled || a.DB == nil || msgID == "" {
+	if a.DB == nil || msgID == "" {
 		return
 	}
-	err := a.DB.InsertMessage(ctx, store.MessageRecord{
-		MessageID:       msgID,
-		SessionID:       sessionID,
-		ChatJID:         chatJID,
-		SenderJID:       "",
-		Direction:       "out",
-		MsgType:         msgType,
-		Body:            body,
-		MsgTimestamp:    time.Now().UTC(),
-		QuotedMessageID: quotedID,
-		QuotedSenderJID: quotedSender,
-	})
-	if err != nil {
+	tsMs := time.Now().UTC().UnixMilli()
+	if err := a.DB.StoreRecordOutgoing(ctx, sessionID, msgID, chatJID, msgType, body, tsMs, nil, quotedID, quotedSender); err != nil {
 		a.Logger.Warn("insert outgoing message history", "session_id", sessionID, "error", err)
 	}
+	a.PublishStoreEvent(sessionID, model.WireEvent{Type: "messages", Chat: chatJID})
+	a.PublishStoreEvent(sessionID, model.WireEvent{Type: "chats"})
 }
 
 // SendText sends a text message (with optional mentions, mention_all, reply, link preview, and auto-presence).
@@ -251,6 +241,17 @@ func (a *App) SendPoll(ctx context.Context, sessionID, rawTo string, params mode
 	}
 	q := params.Question
 	a.recordOutgoingHistory(ctx, sessionID, msgID, to, "poll", &q, nil, nil)
+	if a.DB != nil && msgID != "" {
+		var creator string
+		if pn := c.DeviceInfo().PhoneNumber; pn != nil {
+			creator = *pn
+		}
+		_ = a.DB.StoreSavePoll(ctx, sessionID, to, msgID, &model.PollCreationData{
+			Question:        params.Question,
+			Options:         params.Options,
+			SelectableCount: uint32(params.SelectableCount),
+		}, creator, true)
+	}
 	ts := time.Now().UTC().Unix()
 	return model.SendResponse{MessageID: &msgID, Timestamp: &ts, To: &to, Status: "sent"}, nil
 }
