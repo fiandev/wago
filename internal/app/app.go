@@ -74,11 +74,12 @@ func NewWithDriver(cfg *config.Config, logger *slog.Logger, db *store.DB, reg *m
 		rootCancel: cancel,
 	}
 	a.Webhooks = webhook.NewDispatcher(webhook.Config{
-		MaxAttempts: cfg.WebhookRetryMaxAttempts,
-		RetryOn4xx:  cfg.WebhookRetryOn4xx,
-		DLQCapacity: cfg.WebhookDLQCapacity,
-		Workers:     cfg.WebhookWorkers,
-		Logger:      logger,
+		MaxAttempts:   cfg.WebhookRetryMaxAttempts,
+		RetryOn4xx:    cfg.WebhookRetryOn4xx,
+		DLQCapacity:   cfg.WebhookDLQCapacity,
+		Workers:       cfg.WebhookWorkers,
+		AllowInternal: cfg.AllowInternalWebhook,
+		Logger:        logger,
 		OnDLQ: func(dlqCtx context.Context, sessionID, url, event, payload, lastErr string, attempts int) {
 			if db != nil {
 				if err := db.RecordWebhookDLQ(dlqCtx, sessionID, url, event, payload, lastErr, attempts); err != nil {

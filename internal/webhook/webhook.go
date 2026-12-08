@@ -102,10 +102,11 @@ type deliveryJob struct {
 
 // Config configures the bounded webhook Dispatcher.
 type Config struct {
-	MaxAttempts  int
-	RetryOn4xx   bool
-	DLQCapacity  int
-	Workers      int
+	MaxAttempts   int
+	RetryOn4xx    bool
+	DLQCapacity   int
+	Workers       int
+	AllowInternal bool
 	Logger       *slog.Logger
 	OnDLQ        func(ctx context.Context, sessionID, url, event, payload, lastErr string, attempts int)
 	OnEvent      func(sessionID, event, noteJSON string)
@@ -143,9 +144,13 @@ func NewDispatcher(cfg Config) *Dispatcher {
 	if qCap < 256 {
 		qCap = 256
 	}
+	httpClient := netguard.NewSafeHTTPClient(10 * time.Second)
+	if cfg.AllowInternal {
+		httpClient = netguard.NewInternalHTTPClient(10 * time.Second)
+	}
 	return &Dispatcher{
 		cfg:          cfg,
-		httpClient:   netguard.NewSafeHTTPClient(10 * time.Second),
+		httpClient:   httpClient,
 		retryDelayFn: RetryDelay,
 		nowFn:        time.Now,
 		queue:        make(chan deliveryJob, qCap),

@@ -136,3 +136,30 @@ func TestParseArgsAndLegacyPostgres(t *testing.T) {
 		t.Fatal("expected error for unknown flag")
 	}
 }
+
+func TestAllowInternalWebhookEnv(t *testing.T) {
+	t.Setenv("SUPERADMIN_TOKEN", "test-token")
+	t.Setenv("JWT_SECRET", "test-jwt-secret")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() default failed: %v", err)
+	}
+	if cfg.AllowInternalWebhook {
+		t.Fatal("AllowInternalWebhook should default to false")
+	}
+
+	t.Setenv("ALLOW_INTERNAL_WEBHOOK", "true")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load() with ALLOW_INTERNAL_WEBHOOK=true failed: %v", err)
+	}
+	if !cfg.AllowInternalWebhook {
+		t.Fatal("AllowInternalWebhook should be true")
+	}
+
+	t.Setenv("ALLOW_INTERNAL_WEBHOOK", "not-a-bool")
+	if _, err := Load(); err == nil {
+		t.Fatal("Load() should fail on invalid ALLOW_INTERNAL_WEBHOOK")
+	}
+}

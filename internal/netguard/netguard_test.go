@@ -50,3 +50,24 @@ func TestValidatePublicURLAndClientBlocksLoopback(t *testing.T) {
 		t.Fatal("SafeHTTPClient should refuse dialing 127.0.0.1")
 	}
 }
+
+func TestValidateURLAndInternalClientAllowsLoopback(t *testing.T) {
+	if _, err := ValidateURL("http://127.0.0.1:8080/hook"); err != nil {
+		t.Fatalf("ValidateURL should allow loopback http URL: %v", err)
+	}
+	if _, err := ValidateURL("ftp://127.0.0.1/hook"); err == nil {
+		t.Fatal("ValidateURL should reject non-http/https scheme")
+	}
+
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer ts.Close()
+
+	c := NewInternalHTTPClient(2 * time.Second)
+	resp, err := c.Get(ts.URL)
+	if err != nil {
+		t.Fatalf("InternalHTTPClient should allow dialing 127.0.0.1: %v", err)
+	}
+	_ = resp.Body.Close()
+}

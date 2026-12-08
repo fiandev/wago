@@ -35,8 +35,14 @@ func (a *App) RegisterWebhook(ctx context.Context, sessionID string, cfg model.W
 	if err := a.ensureSessionExists(ctx, sessionID); err != nil {
 		return model.WebhookConfig{}, err
 	}
-	if _, err := netguard.ValidatePublicURL(ctx, cfg.URL); err != nil {
-		return model.WebhookConfig{}, &model.BadRequestError{Message: fmt.Sprintf("Invalid webhook URL: %v", err)}
+	if a.Config != nil && a.Config.AllowInternalWebhook {
+		if _, err := netguard.ValidateURL(cfg.URL); err != nil {
+			return model.WebhookConfig{}, &model.BadRequestError{Message: fmt.Sprintf("Invalid webhook URL: %v", err)}
+		}
+	} else {
+		if _, err := netguard.ValidatePublicURL(ctx, cfg.URL); err != nil {
+			return model.WebhookConfig{}, &model.BadRequestError{Message: fmt.Sprintf("Invalid webhook URL: %v", err)}
+		}
 	}
 	existing, err := a.DB.ListWebhooks(ctx, sessionID)
 	if err != nil {

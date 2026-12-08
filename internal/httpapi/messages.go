@@ -466,12 +466,17 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 	})
 
 	// 11. POST /api/v1/sessions/{session_id}/messages/image
+	maxUploadBytes := a.Config.MaxMediaUploadBytes
+	if maxUploadBytes <= 0 {
+		maxUploadBytes = 100 << 20
+	}
 	huma.Register(api, huma.Operation{
-		OperationID: "send_image",
-		Method:      http.MethodPost,
-		Path:        "/api/v1/sessions/{session_id}/messages/image",
-		Tags:        []string{"messages"},
-		Security:    sec,
+		OperationID:  "send_image",
+		Method:       http.MethodPost,
+		Path:         "/api/v1/sessions/{session_id}/messages/image",
+		Tags:         []string{"messages"},
+		Security:     sec,
+		MaxBodyBytes: maxUploadBytes,
 	}, func(ctx context.Context, input *struct {
 		SessionID string `path:"session_id"`
 		Body      SendImageRequest
@@ -496,11 +501,12 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 
 	// 12. POST /api/v1/sessions/{session_id}/messages/video
 	huma.Register(api, huma.Operation{
-		OperationID: "send_video",
-		Method:      http.MethodPost,
-		Path:        "/api/v1/sessions/{session_id}/messages/video",
-		Tags:        []string{"messages"},
-		Security:    sec,
+		OperationID:  "send_video",
+		Method:       http.MethodPost,
+		Path:         "/api/v1/sessions/{session_id}/messages/video",
+		Tags:         []string{"messages"},
+		Security:     sec,
+		MaxBodyBytes: maxUploadBytes,
 	}, func(ctx context.Context, input *struct {
 		SessionID string `path:"session_id"`
 		Body      SendVideoRequest
@@ -525,11 +531,12 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 
 	// 13. POST /api/v1/sessions/{session_id}/messages/audio
 	huma.Register(api, huma.Operation{
-		OperationID: "send_audio",
-		Method:      http.MethodPost,
-		Path:        "/api/v1/sessions/{session_id}/messages/audio",
-		Tags:        []string{"messages"},
-		Security:    sec,
+		OperationID:  "send_audio",
+		Method:       http.MethodPost,
+		Path:         "/api/v1/sessions/{session_id}/messages/audio",
+		Tags:         []string{"messages"},
+		Security:     sec,
+		MaxBodyBytes: maxUploadBytes,
 	}, func(ctx context.Context, input *struct {
 		SessionID string `path:"session_id"`
 		Body      SendAudioRequest
@@ -554,11 +561,12 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 
 	// 14. POST /api/v1/sessions/{session_id}/messages/document
 	huma.Register(api, huma.Operation{
-		OperationID: "send_document",
-		Method:      http.MethodPost,
-		Path:        "/api/v1/sessions/{session_id}/messages/document",
-		Tags:        []string{"messages"},
-		Security:    sec,
+		OperationID:  "send_document",
+		Method:       http.MethodPost,
+		Path:         "/api/v1/sessions/{session_id}/messages/document",
+		Tags:         []string{"messages"},
+		Security:     sec,
+		MaxBodyBytes: maxUploadBytes,
 	}, func(ctx context.Context, input *struct {
 		SessionID string `path:"session_id"`
 		Body      SendDocumentRequest
@@ -583,11 +591,12 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 
 	// 15. POST /api/v1/sessions/{session_id}/messages/sticker
 	huma.Register(api, huma.Operation{
-		OperationID: "send_sticker",
-		Method:      http.MethodPost,
-		Path:        "/api/v1/sessions/{session_id}/messages/sticker",
-		Tags:        []string{"messages"},
-		Security:    sec,
+		OperationID:  "send_sticker",
+		Method:       http.MethodPost,
+		Path:         "/api/v1/sessions/{session_id}/messages/sticker",
+		Tags:         []string{"messages"},
+		Security:     sec,
+		MaxBodyBytes: maxUploadBytes,
 	}, func(ctx context.Context, input *struct {
 		SessionID string `path:"session_id"`
 		Body      SendStickerRequest

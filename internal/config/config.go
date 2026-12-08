@@ -9,16 +9,19 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/fiandev/wago/internal/tui"
 	"github.com/joho/godotenv"
 )
 
 // Config holds process-wide configuration loaded from environment variables and CLI flags.
 type Config struct {
 	Port                    int
+	Version                 string
 	DatabaseURL             string
 	SQLitePath              string
 	WhatsAppStoragePath     string
@@ -51,6 +54,7 @@ type Config struct {
 	WebhookRetryOn4xx       bool
 	WebhookDLQCapacity      int
 	WebhookWorkers          int
+	AllowInternalWebhook    bool
 	AutoPresenceOnSend      bool
 	AutoPresenceDelayMs     int
 	MessageHistoryEnabled   bool
@@ -75,6 +79,7 @@ type Config struct {
 
 // CLIResult holds the outcome of parsing command-line arguments.
 type CLIResult struct {
+	Version     string
 	HelpText    string
 	Healthcheck bool
 }
@@ -82,8 +87,14 @@ type CLIResult struct {
 // ParseArgs parses waxum CLI flags (applying overrides to process env before Load).
 func ParseArgs(args []string) (CLIResult, error) {
 	var res CLIResult
+
+	tui.ClearScreen()
+
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
+		case "--version", "-v":
+			res.Version = GetVersion()
+			return res, nil
 		case "--token", "-t":
 			if i+1 >= len(args) {
 				return res, errors.New("--token requires a value")
@@ -111,34 +122,14 @@ func ParseArgs(args []string) (CLIResult, error) {
 		case "--healthcheck":
 			res.Healthcheck = true
 		case "--help", "-h":
-			res.HelpText = helpText()
+			res.HelpText = tui.HelpText()
 			return res, nil
 		default:
 			return res, fmt.Errorf("unknown argument: %s (use --help for usage information)", args[i])
 		}
 	}
+
 	return res, nil
-}
-
-func helpText() string {
-	return strings.TrimLeft(`
-waxum - WhatsApp REST API Gateway
-
-Usage: waxum [OPTIONS]
-
-Options:
-  -t, --token <TOKEN>    Set superadmin token
-  -d, --db <URL>         Set database URL (postgres/sqlite)
-  -p, --port <PORT>      Set server port (default: 3451)
-      --proxy <URL>      HTTP/HTTPS proxy for outbound WA media/http calls
-      --healthcheck      Exit 0 if the local /health answers 200, else 1
-  -h, --help             Show this help
-
-Examples:
-  waxum --token mysecrettoken
-  waxum --db sqlite://waxum.db --token mytoken
-  waxum --db postgres://user:pass@localhost/waxum --port 8080
-`, "\n")
 }
 
 // Load reads .env (if present) and parses environment variables with waxum defaults.
@@ -219,6 +210,10 @@ func Load() (*Config, error) {
 	}
 	whDLQCap := envPositiveInt("WEBHOOK_DLQ_CAPACITY", 100)
 	whWorkers := envPositiveInt("WEBHOOK_WORKERS", 16)
+	allowInternalWebhook, err := envBool("ALLOW_INTERNAL_WEBHOOK", false)
+	if err != nil {
+		return nil, fmt.Errorf("invalid ALLOW_INTERNAL_WEBHOOK: %w", err)
+	}
 
 	autoPresence, err := envBool("AUTO_PRESENCE_ON_SEND", false)
 	if err != nil {
@@ -255,6 +250,7 @@ func Load() (*Config, error) {
 	natsCredsFile := strings.TrimSpace(os.Getenv("NATS_CREDS_FILE"))
 
 	return &Config{
+		Version:                 GetVersion(),
 		Port:                    port,
 		DatabaseURL:             dbURL,
 		SQLitePath:              sqlitePath,
@@ -288,6 +284,7 @@ func Load() (*Config, error) {
 		WebhookRetryOn4xx:       whRetryOn4xx,
 		WebhookDLQCapacity:      whDLQCap,
 		WebhookWorkers:          whWorkers,
+		AllowInternalWebhook:    allowInternalWebhook,
 		AutoPresenceOnSend:      autoPresence,
 		AutoPresenceDelayMs:     autoPresenceDelay,
 		MessageHistoryEnabled:   msgHistory,
@@ -425,4 +422,29 @@ func parseInt64Schedule(raw string, fallback []int64) []int64 {
 		return fallback
 	}
 	return out
+}
+
+func GetVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "dev"
+	}
+
+	var revision, dirty string
+	for _, setting := range info.Settings {
+		switch setting.Key {
+		case "vcs.revision":
+			revision = setting.Value
+		case "vcs.modified":
+			if setting.Value == "true" {
+				dirty = "-dirty"
+			}
+		}
+	}
+
+	if revision == "" {
+		return "dev"
+	}
+
+	return revision[:7] + dirty
 }

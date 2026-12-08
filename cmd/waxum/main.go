@@ -18,9 +18,10 @@ import (
 	"github.com/fiandev/wago/internal/httpapi"
 	"github.com/fiandev/wago/internal/metrics"
 	"github.com/fiandev/wago/internal/store"
+	"github.com/fiandev/wago/internal/tui"
 )
 
-var version = "0.17.0-dev"
+var version = config.GetVersion()
 
 func main() {
 	cli, err := config.ParseArgs(os.Args[1:])
@@ -30,6 +31,11 @@ func main() {
 	}
 	if cli.HelpText != "" {
 		fmt.Print(cli.HelpText)
+		return
+	}
+
+	if cli.Version != "" {
+		fmt.Println(cli.Version)
 		return
 	}
 
@@ -80,6 +86,8 @@ func main() {
 		logger.Error("database migration failed", "error", err)
 		os.Exit(1)
 	}
+
+	tui.PrintLogo()
 
 	bootstrap.CheckFDLimit(logger)
 	lock, err := bootstrap.AcquireInstanceLock(cfg.WhatsAppStoragePath)

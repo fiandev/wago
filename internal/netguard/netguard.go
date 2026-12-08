@@ -48,8 +48,9 @@ func IsGloballyRoutable(ip netip.Addr) bool {
 	return true
 }
 
-// ValidatePublicURL validates scheme is http/https, resolves host, and rejects non-public IPs.
-func ValidatePublicURL(ctx context.Context, rawURL string) (*url.URL, error) {
+// ValidateURL validates that rawURL is a syntactically valid http/https URL with a host.
+// Unlike ValidatePublicURL, it does not resolve the host or reject non-public IPs.
+func ValidateURL(rawURL string) (*url.URL, error) {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil {
 		return nil, fmt.Errorf("invalid URL: %w", err)
@@ -58,10 +59,19 @@ func ValidatePublicURL(ctx context.Context, rawURL string) (*url.URL, error) {
 	if scheme != "http" && scheme != "https" {
 		return nil, fmt.Errorf("unsupported URL scheme %q, only http/https are allowed", u.Scheme)
 	}
-	host := u.Hostname()
-	if host == "" {
+	if u.Hostname() == "" {
 		return nil, errors.New("URL has no host")
 	}
+	return u, nil
+}
+
+// ValidatePublicURL validates scheme is http/https, resolves host, and rejects non-public IPs.
+func ValidatePublicURL(ctx context.Context, rawURL string) (*url.URL, error) {
+	u, err := ValidateURL(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	host := u.Hostname()
 
 	if ip, err := netip.ParseAddr(host); err == nil {
 		if !IsGloballyRoutable(ip) {
@@ -88,12 +98,26 @@ func ValidatePublicURL(ctx context.Context, rawURL string) (*url.URL, error) {
 // NewSafeHTTPClient builds an HTTP client whose DialContext validates resolved IPs
 // on every connection and redirect hop, closing DNS-rebind and redirect-to-internal bypasses.
 func NewSafeHTTPClient(timeout time.Duration) *http.Client {
+	return newHTTPClient(timeout, false)
+}
+
+// NewInternalHTTPClient builds an HTTP client with the same timeouts and redirect
+// restrictions as NewSafeHTTPClient, but allows connections to non-public IPs.
+func NewInternalHTTPClient(timeout time.Duration) *http.Client {
+	return newHTTPClient(timeout, true)
+}
+
+func newHTTPClient(timeout time.Duration, allowInternal bool) *http.Client {
 	if timeout <= 0 {
 		timeout = 10 * time.Second
 	}
 	dialer := &net.Dialer{Timeout: 5 * time.Second}
 	tr := &http.Transport{
-		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		MaxIdleConnsPerHost: 16,
+		IdleConnTimeout:     90 * time.Second,
+	}
+	if !allowInternal {
+		tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 			host, port, err := net.SplitHostPort(addr)
 			if err != nil {
 				return nil, err
@@ -116,9 +140,9 @@ func NewSafeHTTPClient(timeout time.Duration) *http.Client {
 				}
 			}
 			return dialer.DialContext(ctx, network, net.JoinHostPort(addrs[0].String(), port))
-		},
-		MaxIdleConnsPerHost: 16,
-		IdleConnTimeout:     90 * time.Second,
+		}
+	} else {
+		tr.DialContext = dialer.DialContext
 	}
 
 	return &http.Client{

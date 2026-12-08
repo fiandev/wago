@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -192,8 +193,20 @@ func (d *WhatsmeowDriver) Open(ctx context.Context, _ string, storageDir string,
 
 	container := sqlstore.NewWithDB(db, "sqlite", waLog.Noop)
 	if err := container.Upgrade(ctx); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("upgrade whatsmeow sqlstore: %w", err)
+		if strings.Contains(err.Error(), "already exists") {
+			_ = db.Close()
+			if recErr := backupCorruptStoreDB(dbPath); recErr == nil {
+				if db, err = sql.Open("sqlite", dsn); err == nil {
+					db.SetMaxOpenConns(1)
+					container = sqlstore.NewWithDB(db, "sqlite", waLog.Noop)
+					err = container.Upgrade(ctx)
+				}
+			}
+		}
+		if err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("upgrade whatsmeow sqlstore: %w", err)
+		}
 	}
 
 	device, err := container.GetFirstDevice(ctx)
@@ -606,4 +619,13 @@ func (w *whatsmeowClient) ResolveLID(ctx context.Context, raw string) string {
 		}
 	}
 	return raw
+}
+
+func backupCorruptStoreDB(dbPath string) error {
+	if err := os.Rename(dbPath, dbPath+".bak"); err != nil {
+		return err
+	}
+	_ = os.Remove(dbPath + "-wal")
+	_ = os.Remove(dbPath + "-shm")
+	return nil
 }
