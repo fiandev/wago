@@ -47,10 +47,7 @@ func TestMessagesAuthAndGates(t *testing.T) {
 	}
 
 	// 3. Disconnected session -> 503
-	rec, _ = doJSON(t, srv, http.MethodPost, "/api/v1/sessions", testSuperadmin, map[string]any{"id": "m-disc"})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("create session: %d", rec.Code)
-	}
+	setupConnectedSession(t, drv, srv, "m-disc")
 	rec, _ = doJSON(t, srv, http.MethodPost, "/api/v1/sessions/m-disc/disconnect", testSuperadmin, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("disconnect session: %d %s", rec.Code, rec.Body.String())
