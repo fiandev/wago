@@ -459,6 +459,7 @@ func (a *App) handleWAEvent(rt *SessionRuntime, emitter wa.SessionClient, evt wa
 		_ = a.DB.UpdateSessionStatus(ctx, rt.ID, model.StatusLoggedIn, true)
 		_ = a.DB.UpdateSessionIdentity(ctx, rt.ID, phonePtr, pushPtr, devPtr, lidPtr)
 		_ = a.DB.UpdateLastConnected(ctx, rt.ID)
+		a.PublishStoreEvent(rt.ID, model.WireEvent{Type: "chats"})
 		a.broadcastJSONEvent(rt, "connected", map[string]any{
 			"phone_number": phonePtr,
 			"push_name":    pushPtr,
@@ -516,7 +517,7 @@ func (a *App) handleWAEvent(rt *SessionRuntime, emitter wa.SessionClient, evt wa
 		if !rt.RecentIDs.FirstSighting(dedupeKey) {
 			return
 		}
-		if a.Config.MessageHistoryEnabled && a.DB != nil {
+		if a.DB != nil {
 			dir := "in"
 			if evt.Message.IsFromMe {
 				dir = "out"
@@ -549,13 +550,24 @@ func (a *App) handleWAEvent(rt *SessionRuntime, emitter wa.SessionClient, evt wa
 				rec.MediaType = evt.Message.Media.MediaType
 				rec.Mimetype = evt.Message.Media.Mimetype
 			}
-			if err := a.DB.InsertMessage(ctx, rec); err != nil {
-				a.Logger.Warn("insert inbound message history", "session_id", rt.ID, "error", err)
-			}
-			if !evt.Message.IsFromMe && !evt.Offline {
-				if err := a.DB.IncrementChatUnread(ctx, rt.ID, evt.Message.Chat); err != nil {
-					a.Logger.Warn("increment chat unread", "session_id", rt.ID, "error", err)
+			if evt.StoreMsg != nil {
+				changes, err := a.DB.StoreApplyInboundMessage(ctx, rt.ID, rec, evt.StoreMsg, !evt.Offline)
+				if err != nil {
+					a.Logger.Warn("apply inbound store message", "session_id", rt.ID, "error", err)
+				} else {
+					a.emitStoreChanges(rt.ID, changes)
 				}
+			} else if a.Config.MessageHistoryEnabled {
+				if err := a.DB.InsertMessage(ctx, rec); err != nil {
+					a.Logger.Warn("insert inbound message history", "session_id", rt.ID, "error", err)
+				}
+				if !evt.Message.IsFromMe && !evt.Offline {
+					if err := a.DB.IncrementChatUnread(ctx, rt.ID, evt.Message.Chat); err != nil {
+						a.Logger.Warn("increment chat unread", "session_id", rt.ID, "error", err)
+					}
+				}
+				a.PublishStoreEvent(rt.ID, model.WireEvent{Type: "messages", Chat: evt.Message.Chat})
+				a.PublishStoreEvent(rt.ID, model.WireEvent{Type: "chats"})
 			}
 		}
 		if !evt.Message.IsFromMe && a.DB != nil {
@@ -576,6 +588,56 @@ func (a *App) handleWAEvent(rt *SessionRuntime, emitter wa.SessionClient, evt wa
 			if a.Webhooks != nil {
 				a.Webhooks.Enqueue(rt.ID, "message", rt.GetWebhooks(), payload)
 			}
+		}
+
+	case wa.EventReceipt:
+		if evt.Receipt != nil && a.DB != nil {
+			if changes, err := a.DB.StoreApplyReceipt(ctx, rt.ID, evt.Receipt); err != nil {
+				a.Logger.Warn("apply receipt", "session_id", rt.ID, "error", err)
+			} else {
+				a.emitStoreChanges(rt.ID, changes)
+			}
+		}
+
+	case wa.EventContactUpdate:
+		if evt.ContactUpdate != nil && a.DB != nil {
+			if err := a.DB.StoreUpsertContact(ctx, rt.ID, evt.ContactUpdate); err != nil {
+				a.Logger.Warn("upsert contact", "session_id", rt.ID, "error", err)
+			} else {
+				a.PublishStoreEvent(rt.ID, model.WireEvent{Type: "contacts"})
+			}
+		}
+
+	case wa.EventUndecryptable:
+		if evt.Undecryptable != nil && a.DB != nil {
+			if changes, err := a.DB.StoreApplyUndecryptable(ctx, rt.ID, evt.Undecryptable); err != nil {
+				a.Logger.Warn("apply undecryptable", "session_id", rt.ID, "error", err)
+			} else {
+				a.emitStoreChanges(rt.ID, changes)
+			}
+		}
+
+	case wa.EventHistorySync:
+		if evt.HistorySync != nil && a.DB != nil {
+			if changes, err := a.DB.StoreApplyHistorySync(ctx, rt.ID, evt.HistorySync); err != nil {
+				a.Logger.Warn("apply history sync", "session_id", rt.ID, "error", err)
+			} else {
+				a.emitStoreChanges(rt.ID, changes)
+			}
+		}
+
+	case wa.EventGroupUpdate:
+		if evt.GroupNotice != nil && a.DB != nil {
+			if changes, err := a.DB.StoreApplyGroupNotice(ctx, rt.ID, evt.GroupNotice); err != nil {
+				a.Logger.Warn("apply group notice", "session_id", rt.ID, "error", err)
+			} else {
+				a.emitStoreChanges(rt.ID, changes)
+			}
+		}
+
+	case wa.EventPresence, wa.EventChatPresence, wa.EventPicture:
+		if evt.Realtime != nil {
+			a.PublishStoreEvent(rt.ID, *evt.Realtime)
 		}
 
 	case wa.EventChatSync:
@@ -616,6 +678,11 @@ func (a *App) applyChatSyncEvent(ctx context.Context, sessionID string, ev *wa.C
 	}
 	if err != nil {
 		a.Logger.Warn("apply chat sync event", "session_id", sessionID, "kind", ev.Kind, "error", err)
+		return
+	}
+	a.PublishStoreEvent(sessionID, model.WireEvent{Type: "chats"})
+	if ev.ChatJID != "" {
+		a.PublishStoreEvent(sessionID, model.WireEvent{Type: "messages", Chat: ev.ChatJID})
 	}
 }
 

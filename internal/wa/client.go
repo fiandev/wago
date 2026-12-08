@@ -91,6 +91,13 @@ type Event struct {
 	ChatSync        *ChatSyncEvent
 	ContactSync     *ContactSyncEvent
 	Offline         bool
+	StoreMsg        *model.StoreMessageInput
+	Receipt         *model.StoreReceiptEvent
+	ContactUpdate   *model.StoreContactEvent
+	Undecryptable   *model.StoreUndecryptableEvent
+	HistorySync     *model.StoreHistorySyncEvent
+	Realtime        *model.WireEvent
+	GroupNotice     *model.StoreGroupNoticeEvent
 }
 
 // ClientStats holds diagnostic counters for a live SessionClient.
@@ -306,11 +313,53 @@ func (w *whatsmeowClient) installHandler() {
 		case *events.Message:
 			w.messagesRecv.Add(1)
 			msgData := normalizeInboundMessage(context.Background(), w.client, evt)
+			storeMsg := normalizeStoreMessage(context.Background(), w.client, evt)
 			w.onEvent(Event{
-				Kind:    EventMessage,
-				Message: msgData,
-				Offline: evt.Info.Timestamp.Before(time.Now().Add(-30 * time.Second)),
+				Kind:     EventMessage,
+				Message:  msgData,
+				StoreMsg: storeMsg,
+				Offline:  evt.Info.Timestamp.Before(time.Now().Add(-30 * time.Second)),
 			})
+		case *events.Receipt:
+			if r := normalizeReceipt(evt); r != nil {
+				w.onEvent(Event{Kind: EventReceipt, Receipt: r})
+			}
+		case *events.UndecryptableMessage:
+			if u := normalizeUndecryptable(evt); u != nil {
+				w.onEvent(Event{Kind: EventUndecryptable, Undecryptable: u})
+			}
+		case *events.HistorySync:
+			if hs := normalizeHistorySync(context.Background(), w.client, evt); hs != nil {
+				w.onEvent(Event{Kind: EventHistorySync, HistorySync: hs})
+			}
+		case *events.Contact:
+			if c := normalizeContact(evt); c != nil {
+				w.onEvent(Event{Kind: EventContactUpdate, ContactUpdate: c})
+			}
+		case *events.PushName:
+			if c := normalizePushName(evt); c != nil {
+				w.onEvent(Event{Kind: EventContactUpdate, ContactUpdate: c})
+			}
+		case *events.BusinessName:
+			if c := normalizeBusinessName(evt); c != nil {
+				w.onEvent(Event{Kind: EventContactUpdate, ContactUpdate: c})
+			}
+		case *events.Presence:
+			if rtEvt := normalizePresence(evt); rtEvt != nil {
+				w.onEvent(Event{Kind: EventPresence, Realtime: rtEvt})
+			}
+		case *events.ChatPresence:
+			if rtEvt := normalizeChatPresence(evt); rtEvt != nil {
+				w.onEvent(Event{Kind: EventChatPresence, Realtime: rtEvt})
+			}
+		case *events.Picture:
+			if rtEvt := normalizePicture(evt); rtEvt != nil {
+				w.onEvent(Event{Kind: EventPicture, Realtime: rtEvt})
+			}
+		case *events.GroupInfo:
+			if gn := normalizeGroupInfo(evt); gn != nil {
+				w.onEvent(Event{Kind: EventGroupUpdate, GroupNotice: gn})
+			}
 		case *events.Pin:
 			if evt.Action != nil {
 				w.onEvent(Event{
