@@ -104,6 +104,8 @@ func NewRouter(a *app.App) *Server {
 	registerChatRoutes(api, a)
 	registerChatStateRoutes(api, a)
 	registerDeferredWebRoutes(api, a)
+	registerCloudRoutes(api, a)
+	registerCloudRawRoutes(apiRouter, a)
 
 	// Mount apiRouter at root so Huma paths (/api/v1/...) match api/openapi.json verbatim.
 	r.Mount("/", apiRouter)

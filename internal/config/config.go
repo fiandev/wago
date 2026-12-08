@@ -55,6 +55,12 @@ type Config struct {
 	MessageHistoryEnabled   bool
 	LinkPreviewTimeoutMs    int
 	MaxMediaUploadBytes     int64
+
+	// WhatsApp Cloud API (Meta Graph) plumbing.
+	WhatsAppCloudGraphBaseURL     string
+	WhatsAppCloudAPIVersion       string
+	WhatsAppCloudTimeoutMS        int
+	WhatsAppCloudMaxResponseBytes int64
 }
 
 // CLIResult holds the outcome of parsing command-line arguments.
@@ -224,6 +230,11 @@ func Load() (*Config, error) {
 		lpTimeout = 30000
 	}
 
+	cloudBaseURL := envOr("WHATSAPP_CLOUD_GRAPH_BASE_URL", "https://graph.facebook.com")
+	cloudAPIVersion := envOr("WHATSAPP_CLOUD_API_VERSION", "v21.0")
+	cloudTimeoutMS := envPositiveInt("WHATSAPP_CLOUD_TIMEOUT_MS", 30000)
+	cloudMaxResponseBytes := int64(envPositiveInt("WHATSAPP_CLOUD_MAX_RESPONSE_BYTES", 8<<20))
+
 	return &Config{
 		Port:                    port,
 		DatabaseURL:             dbURL,
@@ -262,6 +273,11 @@ func Load() (*Config, error) {
 		MessageHistoryEnabled:   msgHistory,
 		LinkPreviewTimeoutMs:    lpTimeout,
 		MaxMediaUploadBytes:     maxMediaUpload,
+
+		WhatsAppCloudGraphBaseURL:     cloudBaseURL,
+		WhatsAppCloudAPIVersion:       cloudAPIVersion,
+		WhatsAppCloudTimeoutMS:        cloudTimeoutMS,
+		WhatsAppCloudMaxResponseBytes: cloudMaxResponseBytes,
 	}, nil
 }
 
