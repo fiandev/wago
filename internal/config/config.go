@@ -37,6 +37,7 @@ type Config struct {
 	RunAs                   string
 	AccountLockBackoff      []int64
 	ReconnectWatchdogPoll   time.Duration
+	SchedulerPoll           time.Duration
 	BlastPoll               time.Duration
 	ReconnectMaxAttempts    uint32
 	ReconnectMaxStuckSecs   int64
@@ -61,6 +62,15 @@ type Config struct {
 	WhatsAppCloudAPIVersion       string
 	WhatsAppCloudTimeoutMS        int
 	WhatsAppCloudMaxResponseBytes int64
+
+	// NATS JetStream (disabled when NATSURL is empty).
+	NATSURL              string
+	NATSEventsStream     string
+	NATSSendStream       string
+	NATSEventsMaxAgeDays int
+	NATSSendMaxAgeDays   int
+	NATSToken            string
+	NATSCredsFile        string
 }
 
 // CLIResult holds the outcome of parsing command-line arguments.
@@ -194,6 +204,7 @@ func Load() (*Config, error) {
 	}
 
 	watchdogPollMs := envPositiveInt("RECONNECT_WATCHDOG_POLL_MS", 30000)
+	schedulerPollMs := envPositiveInt("SCHEDULER_POLL_MS", 1000)
 	blastPollMs := envPositiveInt("BLAST_POLL_MS", 1000)
 	maxAttempts := envPositiveInt("RECONNECT_MAX_ATTEMPTS", 10)
 	maxStuckSecs := envPositiveInt("RECONNECT_MAX_STUCK_SECS", 600)
@@ -235,6 +246,14 @@ func Load() (*Config, error) {
 	cloudTimeoutMS := envPositiveInt("WHATSAPP_CLOUD_TIMEOUT_MS", 30000)
 	cloudMaxResponseBytes := int64(envPositiveInt("WHATSAPP_CLOUD_MAX_RESPONSE_BYTES", 8<<20))
 
+	natsURL := strings.TrimSpace(os.Getenv("NATS_URL"))
+	natsEventsStream := envOr("NATS_EVENTS_STREAM", "WA_EVENTS")
+	natsSendStream := envOr("NATS_SEND_STREAM", "WA_SEND")
+	natsEventsMaxAgeDays := envPositiveInt("NATS_EVENTS_MAX_AGE_DAYS", 7)
+	natsSendMaxAgeDays := envPositiveInt("NATS_SEND_MAX_AGE_DAYS", 1)
+	natsToken := strings.TrimSpace(os.Getenv("NATS_TOKEN"))
+	natsCredsFile := strings.TrimSpace(os.Getenv("NATS_CREDS_FILE"))
+
 	return &Config{
 		Port:                    port,
 		DatabaseURL:             dbURL,
@@ -255,6 +274,7 @@ func Load() (*Config, error) {
 		RunAs:                   strings.TrimSpace(os.Getenv("WAXUM_RUN_AS")),
 		AccountLockBackoff:      parseInt64Schedule(os.Getenv("ACCOUNT_LOCK_BACKOFF_SECS"), []int64{300, 900, 3600}),
 		ReconnectWatchdogPoll:   time.Duration(watchdogPollMs) * time.Millisecond,
+		SchedulerPoll:           time.Duration(schedulerPollMs) * time.Millisecond,
 		BlastPoll:               time.Duration(blastPollMs) * time.Millisecond,
 		ReconnectMaxAttempts:    uint32(maxAttempts),
 		ReconnectMaxStuckSecs:   int64(maxStuckSecs),
@@ -278,6 +298,14 @@ func Load() (*Config, error) {
 		WhatsAppCloudAPIVersion:       cloudAPIVersion,
 		WhatsAppCloudTimeoutMS:        cloudTimeoutMS,
 		WhatsAppCloudMaxResponseBytes: cloudMaxResponseBytes,
+
+		NATSURL:              natsURL,
+		NATSEventsStream:     natsEventsStream,
+		NATSSendStream:       natsSendStream,
+		NATSEventsMaxAgeDays: natsEventsMaxAgeDays,
+		NATSSendMaxAgeDays:   natsSendMaxAgeDays,
+		NATSToken:            natsToken,
+		NATSCredsFile:        natsCredsFile,
 	}, nil
 }
 

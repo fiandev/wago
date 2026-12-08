@@ -31,6 +31,7 @@ func (a *App) Shutdown() {
 		a.teardownClient(rt)
 	}
 	a.stopFeatures()
+	a.stopScheduler()
 }
 
 func (a *App) reconnectAllOnStartup(ctx context.Context) {

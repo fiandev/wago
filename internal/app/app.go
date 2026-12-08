@@ -13,6 +13,7 @@ import (
 	"github.com/fiandev/wago/internal/cloud"
 	"github.com/fiandev/wago/internal/config"
 	"github.com/fiandev/wago/internal/metrics"
+	"github.com/fiandev/wago/internal/natsbus"
 	"github.com/fiandev/wago/internal/security"
 	"github.com/fiandev/wago/internal/store"
 	"github.com/fiandev/wago/internal/wa"
@@ -38,6 +39,12 @@ type App struct {
 	rootMu     sync.Mutex
 	rootCtx    context.Context
 	rootCancel context.CancelFunc
+
+	natsMu sync.RWMutex
+	nats   natsbus.Backend
+
+	schedMu   sync.Mutex
+	schedDone chan struct{}
 }
 
 // New constructs an App using the production whatsmeow driver.
