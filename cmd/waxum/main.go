@@ -21,7 +21,7 @@ import (
 	"github.com/fiandev/wago/internal/tui"
 )
 
-var version = config.GetVersion()
+var version = ""
 
 func main() {
 	cli, err := config.ParseArgs(os.Args[1:])
@@ -34,8 +34,13 @@ func main() {
 		return
 	}
 
+	v := version
+	if v == "" {
+		v = config.GetVersion()
+	}
+
 	if cli.Version != "" {
-		fmt.Println(cli.Version)
+		fmt.Println(v)
 		return
 	}
 
@@ -43,6 +48,9 @@ func main() {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "config error: %v\n", err)
 		os.Exit(1)
+	}
+	if version != "" {
+		cfg.Version = version
 	}
 
 	if cli.Healthcheck {
@@ -98,7 +106,7 @@ func main() {
 	defer func() { _ = lock.Release() }()
 
 	reg := metrics.New()
-	application := app.New(cfg, logger, db, reg, version)
+	application := app.New(cfg, logger, db, reg, v)
 	application.StartWorkers(ctx)
 	defer application.Shutdown()
 
