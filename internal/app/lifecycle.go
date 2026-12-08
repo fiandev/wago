@@ -588,6 +588,7 @@ func (a *App) handleWAEvent(rt *SessionRuntime, emitter wa.SessionClient, evt wa
 			if a.Webhooks != nil {
 				a.Webhooks.Enqueue(rt.ID, "message", rt.GetWebhooks(), payload)
 			}
+			a.publishNATS(rt.ID, "message", payload)
 		}
 
 	case wa.EventReceipt:
@@ -699,6 +700,7 @@ func (a *App) broadcastJSONEvent(rt *SessionRuntime, eventName string, data any)
 		if a.Webhooks != nil {
 			a.Webhooks.Enqueue(rt.ID, eventName, rt.GetWebhooks(), payload)
 		}
+		a.publishNATS(rt.ID, eventName, payload)
 	}
 }
 

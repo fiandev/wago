@@ -32,6 +32,40 @@ func TestLoadDefaults(t *testing.T) {
 	if !cfg.JWTGenerated || cfg.JWTSecret == "" {
 		t.Errorf("expected generated JWTSecret")
 	}
+	if cfg.SchedulerPoll.Milliseconds() != 1000 {
+		t.Errorf("SchedulerPoll = %v, want 1000ms", cfg.SchedulerPoll)
+	}
+	if cfg.NATSURL != "" || cfg.NATSEventsStream != "WA_EVENTS" || cfg.NATSSendStream != "WA_SEND" || cfg.NATSEventsMaxAgeDays != 7 || cfg.NATSSendMaxAgeDays != 1 {
+		t.Errorf("unexpected NATS defaults: %+v", cfg)
+	}
+}
+
+func TestLoadNATSAndSchedulerEnv(t *testing.T) {
+	t.Setenv("SCHEDULER_POLL_MS", "250")
+	t.Setenv("NATS_URL", "nats://127.0.0.1:4222")
+	t.Setenv("NATS_EVENTS_STREAM", "CUSTOM_EVENTS")
+	t.Setenv("NATS_SEND_STREAM", "CUSTOM_SEND")
+	t.Setenv("NATS_EVENTS_MAX_AGE_DAYS", "14")
+	t.Setenv("NATS_SEND_MAX_AGE_DAYS", "3")
+	t.Setenv("NATS_TOKEN", "secret-nats-tok")
+	t.Setenv("NATS_CREDS_FILE", "/tmp/nats.creds")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() unexpected error: %v", err)
+	}
+	if cfg.SchedulerPoll.Milliseconds() != 250 {
+		t.Errorf("SchedulerPoll = %v, want 250ms", cfg.SchedulerPoll)
+	}
+	if cfg.NATSURL != "nats://127.0.0.1:4222" || cfg.NATSEventsStream != "CUSTOM_EVENTS" || cfg.NATSSendStream != "CUSTOM_SEND" {
+		t.Errorf("unexpected NATS config: url=%q events=%q send=%q", cfg.NATSURL, cfg.NATSEventsStream, cfg.NATSSendStream)
+	}
+	if cfg.NATSEventsMaxAgeDays != 14 || cfg.NATSSendMaxAgeDays != 3 {
+		t.Errorf("unexpected NATS max age days: events=%d send=%d", cfg.NATSEventsMaxAgeDays, cfg.NATSSendMaxAgeDays)
+	}
+	if cfg.NATSToken != "secret-nats-tok" || cfg.NATSCredsFile != "/tmp/nats.creds" {
+		t.Errorf("unexpected NATS auth config")
+	}
 }
 
 func TestLoadRejectsMySQL(t *testing.T) {

@@ -357,6 +357,7 @@ func (a *App) broadcastRawEvent(sessionID, event string, payload any) {
 	if a.Webhooks != nil {
 		a.Webhooks.Enqueue(sessionID, event, rt.GetWebhooks(), string(b))
 	}
+	a.publishNATS(sessionID, event, string(b))
 }
 
 // buildBlastRecipientBody rewrites a stored body for one recipient: `to` becomes
