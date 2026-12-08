@@ -3,3 +3,7 @@
 !GEMINI.md
 bin/
 coverage.out
+.env*
+!.env.example
+
+whatsapp_sessions/
