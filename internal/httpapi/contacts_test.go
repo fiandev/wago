@@ -18,12 +18,8 @@ func TestContactsRoutesTable(t *testing.T) {
 	srv, a := newTestServerWithDriver(t, drv)
 	fc := setupConnectedSession(t, drv, srv, "c-live")
 
-	// Seed a DB-only (disconnected) session.
-	discDrv := &fakeDriver{autoConnect: false}
-	_ = discDrv
-	if rec, _ := doJSON(t, srv, http.MethodPost, "/api/v1/sessions", testSuperadmin, map[string]any{"id": "c-disc"}); rec.Code != http.StatusOK {
-		t.Fatalf("seed disconnected session: %d", rec.Code)
-	}
+	// Seed a disconnected session.
+	setupConnectedSession(t, drv, srv, "c-disc")
 	if err := a.DisconnectSession(context.Background(), "c-disc"); err != nil {
 		t.Fatalf("disconnect c-disc: %v", err)
 	}

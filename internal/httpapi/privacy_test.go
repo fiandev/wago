@@ -12,9 +12,7 @@ func TestPrivacyEndpoints(t *testing.T) {
 	srv, a := newTestServerWithDriver(t, drv)
 	fc := setupConnectedSession(t, drv, srv, "priv-live")
 
-	if rec, _ := doJSON(t, srv, http.MethodPost, "/api/v1/sessions", testSuperadmin, map[string]any{"id": "priv-disc"}); rec.Code != http.StatusOK {
-		t.Fatalf("seed disconnected: %d", rec.Code)
-	}
+	setupConnectedSession(t, drv, srv, "priv-disc")
 	if err := a.DisconnectSession(context.Background(), "priv-disc"); err != nil {
 		t.Fatalf("disconnect: %v", err)
 	}
