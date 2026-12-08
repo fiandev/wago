@@ -48,7 +48,7 @@ func (a *App) UpdateProfile(ctx context.Context, sessionID string, in model.Upda
 		if err != nil {
 			return nil, err
 		}
-		jpegBytes, err = squareJPEG(raw)
+		jpegBytes, err = profileSquareJPEG(raw)
 		if err != nil {
 			return nil, err
 		}
@@ -128,8 +128,8 @@ func validateProfileUpdate(in *model.UpdateProfileInput) error {
 	return nil
 }
 
-// squareJPEG centre-crops any supported image to a 640x640 square and encodes it as JPEG.
-func squareJPEG(raw []byte) ([]byte, error) {
+// profileSquareJPEG centre-crops any supported image to a 640x640 square and encodes it as JPEG.
+func profileSquareJPEG(raw []byte) ([]byte, error) {
 	src, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
 		return nil, &model.BadRequestError{Message: "picture is not a readable image"}

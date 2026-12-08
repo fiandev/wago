@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestSquareJPEG(t *testing.T) {
+func TestProfileSquareJPEG(t *testing.T) {
 	src := image.NewRGBA(image.Rect(0, 0, 800, 400))
 	for y := 0; y < 400; y++ {
 		for x := 0; x < 800; x++ {
@@ -21,9 +21,9 @@ func TestSquareJPEG(t *testing.T) {
 		t.Fatalf("encode png: %v", err)
 	}
 
-	out, err := squareJPEG(raw.Bytes())
+	out, err := profileSquareJPEG(raw.Bytes())
 	if err != nil {
-		t.Fatalf("squareJPEG: %v", err)
+		t.Fatalf("profileSquareJPEG: %v", err)
 	}
 	cfg, err := jpeg.DecodeConfig(bytes.NewReader(out))
 	if err != nil {
@@ -33,7 +33,7 @@ func TestSquareJPEG(t *testing.T) {
 		t.Fatalf("dimensions = %dx%d, want 640x640", cfg.Width, cfg.Height)
 	}
 
-	if _, err := squareJPEG([]byte("not an image")); err == nil {
+	if _, err := profileSquareJPEG([]byte("not an image")); err == nil {
 		t.Fatal("expected error for invalid image bytes")
 	}
 }

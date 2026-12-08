@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-func makeTestPNGBase64(t *testing.T, w, h int) string {
+func makeProfileTestPNGBase64(t *testing.T, w, h int) string {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := 0; y < h; y++ {
@@ -90,7 +90,7 @@ func TestProfileEndpoints(t *testing.T) {
 		"name":        "  Support Team  ",
 		"about":       "Always online",
 		"about_emoji": "💬",
-		"picture":     map[string]any{"data": makeTestPNGBase64(t, 120, 80), "mimetype": "image/png"},
+		"picture":     map[string]any{"data": makeProfileTestPNGBase64(t, 120, 80), "mimetype": "image/png"},
 	})
 	if rec.Code != http.StatusOK || out["success"] != true || out["message"] != "Updated about, name, picture" {
 		t.Fatalf("update_profile: %d %v", rec.Code, out)

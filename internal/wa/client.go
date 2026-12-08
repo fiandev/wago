@@ -336,13 +336,20 @@ func (w *whatsmeowClient) installHandler() {
 			if c := normalizeContact(evt); c != nil {
 				w.onEvent(Event{Kind: EventContactUpdate, ContactUpdate: c})
 			}
+			w.onEvent(Event{Kind: EventContactSync, ContactSync: contactSyncFromContact(evt)})
 		case *events.PushName:
 			if c := normalizePushName(evt); c != nil {
 				w.onEvent(Event{Kind: EventContactUpdate, ContactUpdate: c})
 			}
+			if cs := contactSyncFromPushName(evt); cs != nil {
+				w.onEvent(Event{Kind: EventContactSync, ContactSync: cs})
+			}
 		case *events.BusinessName:
 			if c := normalizeBusinessName(evt); c != nil {
 				w.onEvent(Event{Kind: EventContactUpdate, ContactUpdate: c})
+			}
+			if cs := contactSyncFromBusinessName(evt); cs != nil {
+				w.onEvent(Event{Kind: EventContactSync, ContactSync: cs})
 			}
 		case *events.Presence:
 			if rtEvt := normalizePresence(evt); rtEvt != nil {
@@ -443,16 +450,6 @@ func (w *whatsmeowClient) installHandler() {
 					MessageID: evt.MessageID,
 				},
 			})
-		case *events.Contact:
-			w.onEvent(Event{Kind: EventContactSync, ContactSync: contactSyncFromContact(evt)})
-		case *events.PushName:
-			if cs := contactSyncFromPushName(evt); cs != nil {
-				w.onEvent(Event{Kind: EventContactSync, ContactSync: cs})
-			}
-		case *events.BusinessName:
-			if cs := contactSyncFromBusinessName(evt); cs != nil {
-				w.onEvent(Event{Kind: EventContactSync, ContactSync: cs})
-			}
 		}
 	})
 }
