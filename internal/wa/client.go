@@ -36,6 +36,7 @@ const (
 	EventClientOutdated       EventKind = "client_outdated"
 	EventMessage              EventKind = "message"
 	EventChatSync             EventKind = "chat_sync"
+	EventContactSync          EventKind = "contact_sync"
 )
 
 // ChatSyncKind identifies an app-state chat/message sync update from WhatsApp.
@@ -62,6 +63,18 @@ type ChatSyncEvent struct {
 	Timestamp int64
 }
 
+// ContactSyncEvent carries a normalized contact metadata update from appstate or notifications.
+type ContactSyncEvent struct {
+	JID          string
+	Phone        *string
+	LIDJID       *string
+	FullName     *string
+	FirstName    *string
+	PushName     *string
+	BusinessName *string
+	Source       string
+}
+
 // Event carries a normalized session lifecycle event from a SessionClient.
 type Event struct {
 	Kind            EventKind
@@ -76,6 +89,7 @@ type Event struct {
 	CleanShutdown   bool
 	Message         *model.MessageEventData
 	ChatSync        *ChatSyncEvent
+	ContactSync     *ContactSyncEvent
 	Offline         bool
 }
 
@@ -380,6 +394,16 @@ func (w *whatsmeowClient) installHandler() {
 					MessageID: evt.MessageID,
 				},
 			})
+		case *events.Contact:
+			w.onEvent(Event{Kind: EventContactSync, ContactSync: contactSyncFromContact(evt)})
+		case *events.PushName:
+			if cs := contactSyncFromPushName(evt); cs != nil {
+				w.onEvent(Event{Kind: EventContactSync, ContactSync: cs})
+			}
+		case *events.BusinessName:
+			if cs := contactSyncFromBusinessName(evt); cs != nil {
+				w.onEvent(Event{Kind: EventContactSync, ContactSync: cs})
+			}
 		}
 	})
 }

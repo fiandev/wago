@@ -555,6 +555,9 @@ func (a *App) handleWAEvent(rt *SessionRuntime, emitter wa.SessionClient, evt wa
 				}
 			}
 		}
+		if !evt.Message.IsFromMe && a.DB != nil {
+			a.upsertContactFromMessage(ctx, rt.ID, evt.Message)
+		}
 		rt.MessagesForwarded.Add(1)
 		rt.LastMessageForwardedAt.Store(now)
 		b, err := json.Marshal(map[string]any{
@@ -575,6 +578,11 @@ func (a *App) handleWAEvent(rt *SessionRuntime, emitter wa.SessionClient, evt wa
 	case wa.EventChatSync:
 		if evt.ChatSync != nil && a.DB != nil {
 			a.applyChatSyncEvent(ctx, rt.ID, evt.ChatSync)
+		}
+
+	case wa.EventContactSync:
+		if evt.ContactSync != nil && a.DB != nil {
+			a.applyContactSyncEvent(ctx, rt.ID, evt.ContactSync)
 		}
 	}
 }
