@@ -354,6 +354,9 @@ func (a *App) openAndInstallClient(rt *SessionRuntime, props model.DeviceProps) 
 	}
 	clientRef = c
 	c.SetAutoReconnect(rt.AutoReconnectPref.Load())
+	if oc, ok := c.(wa.OperationsClient); ok {
+		oc.SetSkipHistorySync(rt.SkipHistorySyncPref.Load())
+	}
 	rt.SetClient(c, cancel)
 	return c, nil
 }
