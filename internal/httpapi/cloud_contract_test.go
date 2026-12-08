@@ -222,10 +222,14 @@ func TestCloudRawRoutesMounted(t *testing.T) {
 		t.Fatalf("authenticated media download = %d, want 404", rec.Code)
 	}
 
-	// Exchange is auth-exempt.
+	// Exchange is auth-exempt: an unknown session is a 404, never a 401 from the
+	// bearer middleware.
 	rec = cloudRequest(t, srv, http.MethodPost, "/api/v1/sessions/cloud-main/cloud/flow-endpoint/exchange", []byte(`{}`), false)
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("flow endpoint exchange = %d, want 501 (body %s)", rec.Code, rec.Body.String())
+	if rec.Code == http.StatusUnauthorized {
+		t.Fatalf("flow endpoint exchange was not auth-exempt: %d", rec.Code)
+	}
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("flow endpoint exchange = %d, want 404 (body %s)", rec.Code, rec.Body.String())
 	}
 }
 
