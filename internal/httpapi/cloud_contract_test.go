@@ -198,10 +198,14 @@ func TestCloudRawRoutesMounted(t *testing.T) {
 		}
 	}
 
-	// Webhook is auth-exempt (Meta calls it directly) and reaches the stub.
+	// Webhook is auth-exempt (Meta calls it directly): an unknown session is a
+	// 404, never a 401 from the bearer middleware.
 	rec := cloudRequest(t, srv, http.MethodGet, "/api/v1/sessions/cloud-main/cloud/webhook?hub.mode=subscribe", nil, false)
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("GET webhook = %d, want 501 (body %s)", rec.Code, rec.Body.String())
+	if rec.Code == http.StatusUnauthorized {
+		t.Fatalf("GET webhook was not auth-exempt: %d", rec.Code)
+	}
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("GET webhook = %d, want 404 (body %s)", rec.Code, rec.Body.String())
 	}
 
 	// Media routes stay bearer-protected.
@@ -210,12 +214,12 @@ func TestCloudRawRoutesMounted(t *testing.T) {
 		t.Fatalf("unauthenticated media GET = %d, want 401", rec.Code)
 	}
 	rec = cloudRequest(t, srv, http.MethodGet, "/api/v1/sessions/cloud-main/cloud/media/m1", nil, true)
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("authenticated media GET = %d, want 501 (body %s)", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("authenticated media GET = %d, want 404 (body %s)", rec.Code, rec.Body.String())
 	}
 	rec = cloudRequest(t, srv, http.MethodGet, "/api/v1/sessions/cloud-main/cloud/media/m1/download", nil, true)
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("authenticated media download = %d, want 501", rec.Code)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("authenticated media download = %d, want 404", rec.Code)
 	}
 
 	// Exchange is auth-exempt.
@@ -233,7 +237,11 @@ func TestCloudAdditionalPropertiesAccepted(t *testing.T) {
 		path string
 		body string
 	}{
-		{"connect", "/api/v1/sessions/cloud-main/cloud/connect", `{"waba_id":"w","totally_unknown_field":{"nested":true}}`},
+		{
+			"connect",
+			"/api/v1/sessions/cloud-main/cloud/connect",
+			`{"waba_id":"w","phone_number_id":"p","access_token":"t","app_secret":"s","webhook_verify_token":"v","totally_unknown_field":{"nested":true}}`,
+		},
 		{"send_template", "/api/v1/sessions/cloud-main/messages/template", `{"to":"628","unknown_extra":[1,2,3]}`},
 	}
 	for _, tc := range cases {
@@ -241,6 +249,13 @@ func TestCloudAdditionalPropertiesAccepted(t *testing.T) {
 			rec := cloudRequest(t, srv, http.MethodPost, tc.path, []byte(tc.body), true)
 			if rec.Code == http.StatusUnprocessableEntity {
 				t.Fatalf("unknown body field rejected with 422: %s", rec.Body.String())
+			}
+			// connect_cloud is implemented; send_template is still a stub.
+			if tc.name == "connect" {
+				if rec.Code != http.StatusOK {
+					t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
+				}
+				return
 			}
 			if rec.Code != http.StatusNotImplemented {
 				t.Fatalf("status = %d, want 501 (body %s)", rec.Code, rec.Body.String())
