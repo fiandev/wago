@@ -107,6 +107,15 @@ func (a *App) recordOutgoingHistory(ctx context.Context, sessionID, msgID, chatJ
 
 // SendText sends a text message (with optional mentions, mention_all, reply, link preview, and auto-presence).
 func (a *App) SendText(ctx context.Context, sessionID, rawTo string, params model.SendTextParams, mentionAll bool) (model.SendResponse, error) {
+	// Cloud sessions have no WhatsApp Web client; dispatch to the Graph API
+	// before the Web path touches the runtime. Every other provider keeps the
+	// existing pipeline byte-identical.
+	if sc, isCloud, err := a.cloudSessionClient(ctx, sessionID); err != nil {
+		return model.SendResponse{}, err
+	} else if isCloud {
+		return a.cloudSendText(ctx, sessionID, sc, rawTo, params)
+	}
+
 	_, c, err := a.connectedSession(ctx, sessionID)
 	if err != nil {
 		return model.SendResponse{}, err
