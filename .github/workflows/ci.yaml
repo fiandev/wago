@@ -1,0 +1,138 @@
+name: CI and Release
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - master
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  BINARY_NAME: myapp # Replace with your target binary name
+  BIN_DIR: bin
+
+jobs:
+  test:
+    name: Run Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Run tests
+        run: make test-race
+
+  build:
+    name: Build (${{ matrix.goos }}/${{ matrix.goarch }})
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            cgo: 0
+            ext: ''
+            archive: tar.gz
+          - goos: android
+            goarch: arm64
+            cgo: 1
+            ext: ''
+            archive: tar.gz
+          - goos: darwin
+            goarch: amd64
+            cgo: 0
+            ext: ''
+            archive: tar.gz
+          - goos: darwin
+            goarch: arm64
+            cgo: 0
+            ext: ''
+            archive: tar.gz
+          - goos: windows
+            goarch: amd64
+            cgo: 0
+            ext: '.exe'
+            archive: zip
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Setup Android NDK
+        if: matrix.goos == 'android'
+        id: setup-ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: false
+
+      - name: Compile binary
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: ${{ matrix.cgo }}
+          ANDROID_NDK_PATH: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          mkdir -p dist
+          OUTPUT_NAME="${BINARY_NAME}${{ matrix.ext }}"
+
+          if [ "$GOOS" = "android" ]; then
+            export CC="${ANDROID_NDK_PATH}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          fi
+
+          make build BIN_DIR="${BIN_DIR}" BINARY="${OUTPUT_NAME}"
+
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            zip -j "dist/${BINARY_NAME}-${GOOS}-${GOARCH}.zip" "${BIN_DIR}/${OUTPUT_NAME}"
+          else
+            tar -czf "dist/${BINARY_NAME}-${GOOS}-${GOARCH}.tar.gz" -C "${BIN_DIR}" "${OUTPUT_NAME}"
+          fi
+
+      - name: Upload workflow artifact
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BINARY_NAME }}-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/*
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        working-directory: dist
+        run: sha256sum * > checksums.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          
