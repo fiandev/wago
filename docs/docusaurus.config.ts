@@ -1,5 +1,5 @@
-import {themes as prismThemes} from 'prism-react-renderer';
-import type {Config} from '@docusaurus/types';
+import { themes as prismThemes } from 'prism-react-renderer';
+import type { Config } from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
 const config: Config = {
@@ -12,7 +12,7 @@ const config: Config = {
       tagName: 'meta',
       attributes: {
         name: 'google-site-verification',
-        content: 'W-mxJQ6O4SxwVmtJ3AdZSTKUJdU_v9cp1D2nRWWNX3g',
+        content: '',
       },
     },
   ],
@@ -28,8 +28,8 @@ const config: Config = {
     },
   },
 
-  url: 'https://wago.example.com',
-  baseUrl: '/',
+  url: 'https://fiandev.github.io',
+  baseUrl: '/wago/',
 
   organizationName: 'fiandev',
   projectName: 'wago',
@@ -107,7 +107,7 @@ const config: Config = {
           position: 'left',
         },
         {
-          href: 'https://wago.example.com/llms.txt',
+          href: 'https://fiandev.github.io/wago/llms.txt',
           label: 'llms.txt',
           position: 'right',
         },
@@ -160,8 +160,8 @@ const config: Config = {
             { label: 'Docs source', href: 'https://github.com/fiandev/wago/tree/main/docs' },
             { label: 'Releases', href: 'https://github.com/fiandev/wago/releases' },
             { label: 'Issues', href: 'https://github.com/fiandev/wago/issues' },
-            { label: 'llms.txt', href: 'https://wago.example.com/llms.txt' },
-            { label: 'llms-full.txt', href: 'https://wago.example.com/llms-full.txt' },
+            { label: 'llms.txt', href: 'https://fiandev.github.io/wago/llms.txt' },
+            { label: 'llms-full.txt', href: 'https://fiandev.github.io/wago/llms-full.txt' },
           ],
         },
       ],
