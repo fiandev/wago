@@ -1,6 +1,6 @@
-BINARY    := waxum
+BINARY    := wago
 BIN_DIR   := bin
-PKG       := ./cmd/waxum
+PKG       := ./cmd/wago
 VERSION   ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS   := -s -w -X main.version=$(VERSION)
 

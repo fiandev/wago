@@ -35,7 +35,7 @@ func TestSQLiteOpenAndFTS5Spike(t *testing.T) {
 
 	_, err = db.ExecContext(ctx,
 		`INSERT INTO messages_fts (message_id, body) VALUES (?, ?)`,
-		"msg-1", "hello waxum gateway from go",
+		"msg-1", "hello wago gateway from go",
 	)
 	if err != nil {
 		t.Fatalf("insert into fts5 failed: %v", err)
@@ -46,14 +46,14 @@ func TestSQLiteOpenAndFTS5Spike(t *testing.T) {
 		SELECT message_id, snippet(messages_fts, 1, '[', ']', '...', 8)
 		FROM messages_fts
 		WHERE messages_fts MATCH ?
-	`, "waxum").Scan(&id, &snip)
+	`, "wago").Scan(&id, &snip)
 	if err != nil {
 		t.Fatalf("fts5 MATCH + snippet() failed: %v", err)
 	}
 	if id != "msg-1" {
 		t.Errorf("got id %q, want msg-1", id)
 	}
-	if snip != "hello [waxum] gateway from go" {
-		t.Errorf("got snippet %q, want %q", snip, "hello [waxum] gateway from go")
+	if snip != "hello [wago] gateway from go" {
+		t.Errorf("got snippet %q, want %q", snip, "hello [wago] gateway from go")
 	}
 }

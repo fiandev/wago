@@ -101,7 +101,7 @@ func locationFromEnv() (LocationInfo, bool) {
 }
 
 func fetchIPAPI(ctx context.Context) (LocationInfo, bool) {
-	if os.Getenv("WAXUM_DISABLE_IPAPI") == "1" {
+	if os.Getenv("WAGO_DISABLE_IPAPI") == "1" {
 		return LocationInfo{}, false
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, 5*time.Second)

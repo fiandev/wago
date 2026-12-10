@@ -307,7 +307,7 @@ func (d *DB) ListWebhooks(ctx context.Context, sessionID string) ([]model.Webhoo
 	return out, rows.Err()
 }
 
-// RestoreAutoDisabledWebhooks re-enables webhooks that older waxum releases auto-disabled.
+// RestoreAutoDisabledWebhooks re-enables webhooks that older wago releases auto-disabled.
 func (d *DB) RestoreAutoDisabledWebhooks(ctx context.Context) (int64, error) {
 	var query string
 	if d.Dialect == DialectPostgres {

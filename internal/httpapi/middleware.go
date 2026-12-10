@@ -153,7 +153,7 @@ func extractBearerOrCookie(r *http.Request) string {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimPrefix(h, "Bearer ")
 	}
-	if c, err := r.Cookie("waxum_console"); err == nil && c.Value != "" {
+	if c, err := r.Cookie("wago_console"); err == nil && c.Value != "" {
 		return c.Value
 	}
 	return ""

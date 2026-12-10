@@ -165,7 +165,7 @@ func TestMediaMessagesSend(t *testing.T) {
 		"to":      "6281234567890",
 		"sticker": map[string]any{"data": webpB64, "mimetype": "image/webp"},
 		"pack":    "My Pack",
-		"author":  "Waxum",
+		"author":  "Wago",
 		"emojis":  []string{"🔥"},
 	})
 	if rec.Code != http.StatusOK || out["status"] != "sent" {

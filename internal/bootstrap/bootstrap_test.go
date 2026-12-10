@@ -72,7 +72,7 @@ func TestInstanceLock(t *testing.T) {
 	}
 
 	// Stale PID should be reclaimed.
-	lockPath := filepath.Join(dir, ".waxum.lock")
+	lockPath := filepath.Join(dir, ".wago.lock")
 	if err := os.WriteFile(lockPath, []byte(fmt.Sprintf("%d", 99999999)), 0o640); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}

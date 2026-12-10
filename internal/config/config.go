@@ -84,7 +84,7 @@ type CLIResult struct {
 	Healthcheck bool
 }
 
-// ParseArgs parses waxum CLI flags (applying overrides to process env before Load).
+// ParseArgs parses wago CLI flags (applying overrides to process env before Load).
 func ParseArgs(args []string) (CLIResult, error) {
 	var res CLIResult
 
@@ -132,12 +132,12 @@ func ParseArgs(args []string) (CLIResult, error) {
 	return res, nil
 }
 
-// Load reads .env (if present) and parses environment variables with waxum defaults.
+// Load reads .env (if present) and parses environment variables with wago defaults.
 func Load() (*Config, error) {
 	_ = godotenv.Load()
 
 	storagePath := envOr("WHATSAPP_STORAGE_PATH", "./whatsapp_sessions")
-	sqlitePath := envOr("SQLITE_PATH", filepath.Join(storagePath, "waxum.db"))
+	sqlitePath := envOr("SQLITE_PATH", filepath.Join(storagePath, "wago.db"))
 
 	dbURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
 	if dbURL == "" {
@@ -267,7 +267,7 @@ func Load() (*Config, error) {
 		LogLevel:                parseLogLevel(),
 		LogJSON:                 strings.EqualFold(strings.TrimSpace(os.Getenv("LOG_FORMAT")), "json"),
 		ProxyURL:                strings.TrimSpace(os.Getenv("WA_PROXY")),
-		RunAs:                   strings.TrimSpace(os.Getenv("WAXUM_RUN_AS")),
+		RunAs:                   strings.TrimSpace(os.Getenv("WAGO_RUN_AS")),
 		AccountLockBackoff:      parseInt64Schedule(os.Getenv("ACCOUNT_LOCK_BACKOFF_SECS"), []int64{300, 900, 3600}),
 		ReconnectWatchdogPoll:   time.Duration(watchdogPollMs) * time.Millisecond,
 		SchedulerPoll:           time.Duration(schedulerPollMs) * time.Millisecond,
@@ -372,7 +372,7 @@ func legacyPostgresURL() string {
 	port := envOr("POSTGRES_PORT", "5432")
 	user := envOr("POSTGRES_USER", "postgres")
 	pass := os.Getenv("POSTGRES_PASSWORD")
-	db := envOr("POSTGRES_DB", "waxum")
+	db := envOr("POSTGRES_DB", "wago")
 	u := url.URL{
 		Scheme: "postgres",
 		User:   url.UserPassword(user, pass),

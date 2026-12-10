@@ -76,8 +76,8 @@ func TestOpenAPIContract(t *testing.T) {
 	diffs := checkOpenAPIContract(frozen, srv.API.OpenAPI())
 
 	// In Phase 0, only /api/v1/info is mounted; strict parity is enforced once
-	// WAXUM_STRICT_CONTRACT=1 (Phase 7 gate).
-	if os.Getenv("WAXUM_STRICT_CONTRACT") == "1" && len(diffs) > 0 {
+	// WAGO_STRICT_CONTRACT=1 (Phase 7 gate).
+	if os.Getenv("WAGO_STRICT_CONTRACT") == "1" && len(diffs) > 0 {
 		t.Fatalf("OpenAPI contract parity failed (%d diffs):\n%s", len(diffs), strings.Join(diffs[:min(len(diffs), 20)], "\n"))
 	}
 	t.Logf("frozen spec paths: %d, remaining unimplemented operations: %d", len(frozen.Paths), len(diffs))

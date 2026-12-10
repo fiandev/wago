@@ -12,14 +12,14 @@ import (
 	"syscall"
 )
 
-// DropRootPrivileges chowns dataDirs and drops root to uid:gid when WAXUM_RUN_AS is set.
+// DropRootPrivileges chowns dataDirs and drops root to uid:gid when WAGO_RUN_AS is set.
 func DropRootPrivileges(runAs string, dataDirs []string) error {
 	if strings.TrimSpace(runAs) == "" || os.Geteuid() != 0 {
 		return nil
 	}
 	uid, gid, ok := parseRunAs(runAs)
 	if !ok {
-		return fmt.Errorf("WAXUM_RUN_AS must be <uid>:<gid> with non-zero ids, got %q", runAs)
+		return fmt.Errorf("WAGO_RUN_AS must be <uid>:<gid> with non-zero ids, got %q", runAs)
 	}
 
 	for _, dir := range dataDirs {

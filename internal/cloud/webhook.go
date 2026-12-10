@@ -6,7 +6,7 @@ package cloud
 // Meta signs every POST delivery with
 // `X-Hub-Signature-256: sha256=<hex>` over the raw request body keyed by the
 // app secret. There is no timestamp component and no replay window of its own,
-// unlike waxum's outbound `X-Webhook-Signature` scheme. This file mirrors
+// unlike wago's outbound `X-Webhook-Signature` scheme. This file mirrors
 // src/cloud/webhook.rs in the Rust baseline so a webhook consumer sees the same
 // normalized `message`/`receipt` event shapes regardless of provider.
 

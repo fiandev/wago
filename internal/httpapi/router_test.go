@@ -31,7 +31,7 @@ func newTestServerWithDriver(t *testing.T, drv wa.Driver) (*Server, *app.App) {
 // the Graph client at an httptest server).
 func newTestServerWithConfig(t *testing.T, drv wa.Driver, mutate func(*config.Config)) (*Server, *app.App) {
 	t.Helper()
-	t.Setenv("WAXUM_DISABLE_IPAPI", "1")
+	t.Setenv("WAGO_DISABLE_IPAPI", "1")
 	t.Setenv("WA_LOCATION_CODE", "ID")
 	t.Setenv("WA_LOCATION_COUNTRY", "Indonesia")
 	t.Setenv("WA_LOCATION_CITY", "Jakarta")
@@ -100,8 +100,8 @@ func TestProbesAndMetrics(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("/metrics: got %d, want 200", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "waxum_sessions_total") {
-		t.Errorf("/metrics missing waxum_sessions_total")
+	if !strings.Contains(rec.Body.String(), "wago_sessions_total") {
+		t.Errorf("/metrics missing wago_sessions_total")
 	}
 }
 
@@ -138,7 +138,7 @@ func TestAuthAndInfo(t *testing.T) {
 				req.Header.Set("Authorization", tc.authHdr)
 			}
 			if tc.cookie != "" {
-				req.AddCookie(&http.Cookie{Name: "waxum_console", Value: tc.cookie})
+				req.AddCookie(&http.Cookie{Name: "wago_console", Value: tc.cookie})
 			}
 			rec := httptest.NewRecorder()
 			srv.Router.ServeHTTP(rec, req)

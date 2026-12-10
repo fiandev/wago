@@ -42,7 +42,7 @@ type SessionRuntime struct {
 	RecentIDs *RecentIDs
 }
 
-// NewSessionRuntime initializes a SessionRuntime with waxum defaults.
+// NewSessionRuntime initializes a SessionRuntime with wago defaults.
 func NewSessionRuntime(id, storagePath string) *SessionRuntime {
 	sr := &SessionRuntime{
 		ID:          id,

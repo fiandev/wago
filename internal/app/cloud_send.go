@@ -147,7 +147,7 @@ func cloudMessageID(raw json.RawMessage) string {
 }
 
 // cloudSendError maps a Graph failure the same way the Cloud send handlers do:
-// a Meta 4xx becomes waxum's 400 with Meta's message; 5xx and transport
+// a Meta 4xx becomes wago's 400 with Meta's message; 5xx and transport
 // failures stay 500.
 func cloudSendError(err error) error {
 	var apiErr *cloud.APIError

@@ -4,7 +4,7 @@ package httpapi
 //
 // GET is Meta's verification handshake; POST is a signed delivery. Both are
 // mounted on the authenticated chi router but exempted by isAuthExempt because
-// Meta only ever presents its X-Hub-Signature-256 header, never a waxum token.
+// Meta only ever presents its X-Hub-Signature-256 header, never a wago token.
 
 import (
 	"errors"

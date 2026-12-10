@@ -82,7 +82,7 @@ func Connect(ctx context.Context, cfg Config, logger *slog.Logger) (*Manager, er
 	}
 
 	var opts []nats.Option
-	opts = append(opts, nats.Name("waxum-go"))
+	opts = append(opts, nats.Name("wago"))
 	if cfg.Token != "" {
 		opts = append(opts, nats.Token(cfg.Token))
 	}

@@ -240,11 +240,11 @@ func TestSessionLifecycleQRPairConnectLogoutExportImport(t *testing.T) {
 		t.Fatalf("/readyz = %d %v", rec.Code, ready)
 	}
 
-	// /metrics exposes waxum_sessions_total.
+	// /metrics exposes wago_sessions_total.
 	mReq := httptest.NewRequest(http.MethodGet, "/metrics", nil)
 	mRec := httptest.NewRecorder()
 	srv.Router.ServeHTTP(mRec, mReq)
-	if mRec.Code != http.StatusOK || !strings.Contains(mRec.Body.String(), "waxum_sessions_total 1") {
+	if mRec.Code != http.StatusOK || !strings.Contains(mRec.Body.String(), "wago_sessions_total 1") {
 		t.Fatalf("/metrics unexpected: %d", mRec.Code)
 	}
 

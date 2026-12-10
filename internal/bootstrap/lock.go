@@ -9,23 +9,23 @@ import (
 	"strings"
 )
 
-// InstanceLock guards a storage root against two waxum processes sharing the same device stores.
+// InstanceLock guards a storage root against two wago processes sharing the same device stores.
 type InstanceLock struct {
 	path string
 }
 
-// AcquireInstanceLock writes a pidfile at <storagePath>/.waxum.lock, reclaiming stale PIDs.
+// AcquireInstanceLock writes a pidfile at <storagePath>/.wago.lock, reclaiming stale PIDs.
 func AcquireInstanceLock(storagePath string) (*InstanceLock, error) {
 	if err := os.MkdirAll(storagePath, 0o750); err != nil {
 		return nil, fmt.Errorf("create storage dir %s: %w", storagePath, err)
 	}
-	lockPath := filepath.Join(storagePath, ".waxum.lock")
+	lockPath := filepath.Join(storagePath, ".wago.lock")
 
 	if raw, err := os.ReadFile(lockPath); err == nil {
 		if pid, err := strconv.Atoi(strings.TrimSpace(string(raw))); err == nil && pid > 0 {
 			if pid != os.Getpid() && pidIsAlive(pid) {
 				return nil, fmt.Errorf(
-					"another waxum process (pid %d) already owns %s; two instances sharing WHATSAPP_STORAGE_PATH causes WhatsApp servers to disconnect both in a loop",
+					"another wago process (pid %d) already owns %s; two instances sharing WHATSAPP_STORAGE_PATH causes WhatsApp servers to disconnect both in a loop",
 					pid, lockPath,
 				)
 			}

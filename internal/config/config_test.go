@@ -23,8 +23,8 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.WhatsAppStoragePath != "./whatsapp_sessions" {
 		t.Errorf("WhatsAppStoragePath = %q, want ./whatsapp_sessions", cfg.WhatsAppStoragePath)
 	}
-	if cfg.SQLitePath != "whatsapp_sessions/waxum.db" {
-		t.Errorf("SQLitePath = %q, want whatsapp_sessions/waxum.db", cfg.SQLitePath)
+	if cfg.SQLitePath != "whatsapp_sessions/wago.db" {
+		t.Errorf("SQLitePath = %q, want whatsapp_sessions/wago.db", cfg.SQLitePath)
 	}
 	if !cfg.SuperadminGenerated || cfg.SuperadminToken == "" {
 		t.Errorf("expected generated SuperadminToken")
@@ -69,7 +69,7 @@ func TestLoadNATSAndSchedulerEnv(t *testing.T) {
 }
 
 func TestLoadRejectsMySQL(t *testing.T) {
-	t.Setenv("DATABASE_URL", "mysql://user:pass@localhost:3306/waxum")
+	t.Setenv("DATABASE_URL", "mysql://user:pass@localhost:3306/wago")
 	if _, err := Load(); err == nil {
 		t.Fatal("expected error for mysql:// DATABASE_URL, got nil")
 	}
@@ -77,7 +77,7 @@ func TestLoadRejectsMySQL(t *testing.T) {
 
 func TestParseLogLevel(t *testing.T) {
 	t.Setenv("LOG_LEVEL", "")
-	t.Setenv("RUST_LOG", "waxum=debug,tower_http=warn")
+	t.Setenv("RUST_LOG", "wago=debug,tower_http=warn")
 	if got := parseLogLevel(); got != slog.LevelWarn && got != slog.LevelDebug {
 		t.Errorf("unexpected level: %v", got)
 	}

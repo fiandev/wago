@@ -8,8 +8,8 @@ import (
 func HelpText() string {
 	return fmt.Sprintf(strings.TrimLeft(`
 %s
-WhatsApp REST API Gateway
-Usage: waxum [OPTIONS]
+Lightweight WhatsApp API gateway written in Go
+Usage: wago [OPTIONS]
 
 Options:
 	-t, --token <TOKEN>    Set superadmin token
@@ -20,8 +20,8 @@ Options:
 	-h, --help             Show this help
 
 	Examples:
-	waxum --token mysecrettoken
-	waxum --db sqlite://waxum.db --token mytoken
-	waxum --db postgres://user:pass@localhost/waxum --port 8080
+	wago --token mysecrettoken
+	wago --db sqlite://wago.db --token mytoken
+	wago --db postgres://user:pass@localhost/wago --port 8080
 `, "\n"), GetLogo())
 }

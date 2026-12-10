@@ -23,7 +23,7 @@ import (
 // the only Graph object used, and it comes from the session's stored Cloud
 // credentials, never from the request body or path.
 //
-// A Meta 4xx becomes waxum's 400 with Meta's error body (the request almost
+// A Meta 4xx becomes wago's 400 with Meta's error body (the request almost
 // always needs fixing: wrong PIN, expired code, unregistered number). A Meta
 // 5xx or a transport failure is a 500. The access token never appears in an
 // error or a log line.

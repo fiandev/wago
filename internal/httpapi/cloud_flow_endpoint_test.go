@@ -161,7 +161,7 @@ func TestFlowExchangeForwardRoundTrip(t *testing.T) {
 	var gotSession string
 	var gotBody []byte
 	forward := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotSession = r.Header.Get("X-Waxum-Session-Id")
+		gotSession = r.Header.Get("X-Wago-Session-Id")
 		gotBody, _ = io.ReadAll(r.Body)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"screen":"SUCCESS","data":{"echo":"ok"}}`)

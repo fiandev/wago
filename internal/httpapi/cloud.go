@@ -24,7 +24,7 @@ type cloudRawOutput struct {
 // The anonymous `_` field with `additionalProperties:"true"` mirrors serde's
 // default behaviour of ignoring unknown fields (Rust request structs do not
 // use `deny_unknown_fields`). Without the marker Huma would reject extra
-// properties with a 422; the waxum contract must accept them. This is scoped
+// properties with a 422; the wago contract must accept them. This is scoped
 // to cloud bodies rather than flipping Huma's global default.
 //
 // Feature agents replace this with their real request struct and keep the

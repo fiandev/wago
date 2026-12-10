@@ -5,7 +5,7 @@ package httpapi
 // Meta calls this route directly while a user is inside a Flow, so it is exempt
 // from bearer auth (see middleware.go isAuthExempt) and absent from
 // api/openapi.json; it is mounted as a plain chi handler. Two things stand in
-// for a waxum token: the X-Hub-Signature-256 HMAC over the raw body (keyed by
+// for a wago token: the X-Hub-Signature-256 HMAC over the raw body (keyed by
 // the session's app secret, checked first) and the RSA/AES-GCM envelope itself.
 //
 // Status codes mirror src/api/cloud/flows/handlers.rs:
@@ -50,7 +50,7 @@ const (
 
 	cloudFlowForwardTimeout     = 10 * time.Second
 	cloudFlowForwardMaxBody     = 8 << 20
-	cloudFlowExchangeSessionKey = "X-Waxum-Session-Id"
+	cloudFlowExchangeSessionKey = "X-Wago-Session-Id"
 )
 
 // newCloudFlowForwardClient returns the SSRF-safe client used to reach the
@@ -70,7 +70,7 @@ func cloudFlowPlain(w http.ResponseWriter, status int, body string) {
 
 // NewCloudFlowEndpointExchangeHandler handles POST
 // .../cloud/flow-endpoint/exchange, the Flows Data Exchange endpoint Meta calls
-// without a waxum token.
+// without a wago token.
 func NewCloudFlowEndpointExchangeHandler(a *app.App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sessionID := chi.URLParam(r, "session_id")

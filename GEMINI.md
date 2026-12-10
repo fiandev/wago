@@ -1,4 +1,4 @@
-# GEMINI.md — waxum-go
+# GEMINI.md — wago
 
 Working agreement for every AI coding agent in this repository.
 
@@ -84,7 +84,7 @@ and a changelog note.
 - **Prometheus metric names and labels.** See `src/metrics.rs`.
 - **Console routes.** `/`, `/login`, `/logout`, `/data`, `/s/<sid>`,
   `/drawer/<sid>`, `/qr-svg/<sid>`, `/assets/*`, and the cookie name
-  `waxum_console`.
+  `wago_console`.
 - **Error codes and retry semantics.** Preserve the distinctions:
   not-connected is `503`, already-connected is `409`, session-not-found is
   `404`, invalid JID is `400`.
@@ -160,7 +160,7 @@ Do not use `log.Fatal` outside `main`.
 ### 4.6 Dependency direction
 
 ```
-cmd/waxum
+cmd/wago
   └── internal/app
         ├── internal/httpapi ──> internal/wa, internal/cloud, internal/store,
         │                        internal/webhook, internal/natsbus, internal/chatstore
@@ -197,7 +197,7 @@ This is the target layout from `PLAN.md`. Create packages only when the
 phase that owns them starts; empty placeholder packages are noise.
 
 ```
-cmd/waxum/main.go                 CLI, flags, env, runtime, signal handling
+cmd/wago/main.go                 CLI, flags, env, runtime, signal handling
 internal/app/                     AppState, session registry, wiring, embedded mode
 internal/bootstrap/               privileges, instance lock, healthcheck, shutdown
 internal/config/                  env parsing, defaults, validation
@@ -373,7 +373,7 @@ model changes.
 Start with `PLAN.md §9 Phase 0`. The immediate tasks are:
 
 1. `go mod init` with the chosen module path, pin Go 1.27.
-2. Scaffold `cmd/waxum`, `internal/config`, `internal/app`, `internal/store`.
+2. Scaffold `cmd/wago`, `internal/config`, `internal/app`, `internal/store`.
 3. Prove the protocol spike: pair one number with whatsmeow, send a text,
    receive a message event, and persist the device in a per-session SQLite
    file.

@@ -748,7 +748,7 @@ func registerSessionRoutes(api huma.API, a *app.App) {
 		if err != nil {
 			return nil, MapError(a.Logger, err)
 		}
-		filename := fmt.Sprintf("%s.waxum-session.zip", input.SessionID)
+		filename := fmt.Sprintf("%s.wago-session.zip", input.SessionID)
 		return &huma.StreamResponse{
 			Body: func(hctx huma.Context) {
 				hctx.SetHeader("Content-Type", "application/zip")
