@@ -12,7 +12,7 @@ const config: Config = {
       tagName: 'meta',
       attributes: {
         name: 'google-site-verification',
-        content: '',
+        content: 'xxx',
       },
     },
   ],
