@@ -17,6 +17,12 @@ import (
 	"github.com/fiandev/wago/internal/model"
 )
 
+// SendRichPayload wraps a rich message payload with hydrated reply context.
+type SendRichPayload struct {
+	Payload any
+	Reply   *model.ReplyContext
+}
+
 // SendCTAURLPayload bundles SendCTAURLParams with optional pre-fetched header image bytes.
 type SendCTAURLPayload struct {
 	Params      model.SendCTAURLParams
@@ -41,6 +47,11 @@ func (w *whatsmeowClient) SendRichMessage(ctx context.Context, to string, payloa
 }
 
 func (w *whatsmeowClient) buildRichMessage(ctx context.Context, to string, payload any) (*waE2E.Message, error) {
+	var reply *model.ReplyContext
+	if env, ok := payload.(SendRichPayload); ok {
+		reply = env.Reply
+		payload = env.Payload
+	}
 	switch p := payload.(type) {
 	case model.SendButtonsParams:
 		btns := make([]*waE2E.ButtonsMessage_Button, 0, len(p.Buttons))
@@ -58,7 +69,7 @@ func (w *whatsmeowClient) buildRichMessage(ctx context.Context, to string, paylo
 			FooterText:  p.Footer,
 			Buttons:     btns,
 			HeaderType:  waE2E.ButtonsMessage_TEXT.Enum(),
-			ContextInfo: buildMediaContextInfo(to, p.ReplyTo, nil),
+			ContextInfo: buildMediaContextInfo(to, p.ReplyTo, reply, nil),
 		}
 		if p.HeaderText != nil && *p.HeaderText != "" {
 			bm.Header = &waE2E.ButtonsMessage_Text{Text: *p.HeaderText}
@@ -89,7 +100,7 @@ func (w *whatsmeowClient) buildRichMessage(ctx context.Context, to string, paylo
 				FooterText:  p.Footer,
 				ListType:    waE2E.ListMessage_SINGLE_SELECT.Enum(),
 				Sections:    secs,
-				ContextInfo: buildMediaContextInfo(to, p.ReplyTo, nil),
+				ContextInfo: buildMediaContextInfo(to, p.ReplyTo, reply, nil),
 			},
 		}, nil
 
@@ -108,7 +119,7 @@ func (w *whatsmeowClient) buildRichMessage(ctx context.Context, to string, paylo
 					Buttons: btns,
 				},
 			},
-			ContextInfo: buildMediaContextInfo(to, p.ReplyTo, p.FakeReply),
+			ContextInfo: buildMediaContextInfo(to, p.ReplyTo, reply, p.FakeReply),
 		}
 		if p.FooterText != nil {
 			im.Footer = &waE2E.InteractiveMessage_Footer{Text: p.FooterText}
@@ -170,7 +181,7 @@ func (w *whatsmeowClient) buildRichMessage(ctx context.Context, to string, paylo
 					MessageParamsJSON: proto.String(`{"tag":"cta_url"}`),
 				},
 			},
-			ContextInfo: buildMediaContextInfo(to, p.Params.ReplyTo, nil),
+			ContextInfo: buildMediaContextInfo(to, p.Params.ReplyTo, reply, nil),
 		}
 		if p.Params.FooterText != nil {
 			im.Footer = &waE2E.InteractiveMessage_Footer{Text: p.Params.FooterText}
@@ -197,7 +208,7 @@ func (w *whatsmeowClient) buildRichMessage(ctx context.Context, to string, paylo
 			InteractiveMessage: &waE2E.InteractiveMessage_NativeFlowMessage_{
 				NativeFlowMessage: &waE2E.InteractiveMessage_NativeFlowMessage{Buttons: btns},
 			},
-			ContextInfo: buildMediaContextInfo(to, p.ReplyTo, nil),
+			ContextInfo: buildMediaContextInfo(to, p.ReplyTo, reply, nil),
 		}
 		if p.FooterText != nil {
 			im.Footer = &waE2E.InteractiveMessage_Footer{Text: p.FooterText}
@@ -212,7 +223,7 @@ func (w *whatsmeowClient) buildRichMessage(ctx context.Context, to string, paylo
 					SelectedDisplayText: p.SelectedDisplayText,
 				},
 				Type:        waE2E.ButtonsResponseMessage_DISPLAY_TEXT.Enum(),
-				ContextInfo: buildMediaContextInfo(to, p.ReplyTo, nil),
+				ContextInfo: buildMediaContextInfo(to, p.ReplyTo, reply, nil),
 			},
 		}, nil
 
@@ -225,7 +236,7 @@ func (w *whatsmeowClient) buildRichMessage(ctx context.Context, to string, paylo
 				SingleSelectReply: &waE2E.ListResponseMessage_SingleSelectReply{
 					SelectedRowID: proto.String(p.SelectedRowID),
 				},
-				ContextInfo: buildMediaContextInfo(to, p.ReplyTo, nil),
+				ContextInfo: buildMediaContextInfo(to, p.ReplyTo, reply, nil),
 			},
 		}, nil
 
@@ -242,7 +253,7 @@ func (w *whatsmeowClient) buildRichMessage(ctx context.Context, to string, paylo
 					Version:    proto.Int32(ver),
 				},
 			},
-			ContextInfo: buildMediaContextInfo(to, p.ReplyTo, nil),
+			ContextInfo: buildMediaContextInfo(to, p.ReplyTo, reply, nil),
 		}
 		if p.BodyText != nil {
 			ir.Body = &waE2E.InteractiveResponseMessage_Body{Text: p.BodyText}
@@ -255,7 +266,7 @@ func (w *whatsmeowClient) buildRichMessage(ctx context.Context, to string, paylo
 				SelectedID:          proto.String(p.SelectedID),
 				SelectedDisplayText: proto.String(p.SelectedDisplayText),
 				SelectedIndex:       p.SelectedIndex,
-				ContextInfo:         buildMediaContextInfo(to, p.ReplyTo, nil),
+				ContextInfo:         buildMediaContextInfo(to, p.ReplyTo, reply, nil),
 			},
 		}, nil
 
@@ -337,7 +348,7 @@ func (w *whatsmeowClient) buildRichMessage(ctx context.Context, to string, paylo
 				Token:             p.Token,
 				TotalAmount1000:   p.TotalAmount1000,
 				TotalCurrencyCode: p.TotalCurrencyCode,
-				ContextInfo:       buildMediaContextInfo(to, p.ReplyTo, nil),
+				ContextInfo:       buildMediaContextInfo(to, p.ReplyTo, reply, nil),
 			},
 		}, nil
 

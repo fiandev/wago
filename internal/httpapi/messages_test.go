@@ -1,8 +1,12 @@
 package httpapi
 
 import (
+	"bytes"
+	"encoding/base64"
 	"errors"
+	"log/slog"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -320,5 +324,164 @@ func TestSendTextReplyContext(t *testing.T) {
 	}
 	if got.ReplyBody == nil || *got.ReplyBody != body {
 		t.Fatalf("ReplyBody = %v, want %q", got.ReplyBody, body)
+	}
+}
+
+func TestSendStickerReplyContextAndStoreHistory(t *testing.T) {
+	drv := &fakeDriver{autoConnect: true}
+	srv, a := newTestServerWithDriver(t, drv)
+	fc := setupConnectedSession(t, drv, srv, "msg-sticker-reply")
+
+	groupJID := "120363413932579966@g.us"
+	senderJID := "254275368255616@lid"
+	body := "pesan grup"
+	_, err := a.DB.StoreApplyInboundMessage(t.Context(), "msg-sticker-reply", store.MessageRecord{
+		MessageID:    "AC3EFABA6337912886CED40C06A3256C",
+		SessionID:    "msg-sticker-reply",
+		ChatJID:      groupJID,
+		SenderJID:    senderJID,
+		Direction:    "in",
+		MsgType:      "text",
+		Body:         &body,
+		MsgTimestamp: time.Now().UTC(),
+	}, &model.StoreMessageInput{
+		Op:          model.StoreOpStore,
+		ChatJID:     groupJID,
+		MessageID:   "AC3EFABA6337912886CED40C06A3256C",
+		SenderJID:   senderJID,
+		TimestampMs: time.Now().UTC().UnixMilli(),
+		Kind:        "text",
+		Text:        &body,
+		ProtoBytes:  []byte{4, 5, 6},
+	}, true)
+	if err != nil {
+		t.Fatalf("StoreApplyInboundMessage: %v", err)
+	}
+
+	rec, out := doJSON(t, srv, http.MethodPost, "/api/v1/sessions/msg-sticker-reply/messages/sticker", testSuperadmin, map[string]any{
+		"to":       groupJID,
+		"reply_to": "AC3EFABA6337912886CED40C06A3256C",
+		"sticker": map[string]any{
+			"data":     base64.StdEncoding.EncodeToString([]byte("webp-bytes")),
+			"mimetype": "image/webp",
+		},
+	})
+	if rec.Code != http.StatusOK || out["status"] != "sent" {
+		t.Fatalf("reply send_sticker: %d %v", rec.Code, out)
+	}
+
+	fc.mu.Lock()
+	if len(fc.sentStickers) != 1 {
+		fc.mu.Unlock()
+		t.Fatalf("expected 1 sentSticker, got %d", len(fc.sentStickers))
+	}
+	got := fc.sentStickers[0]
+	fc.mu.Unlock()
+
+	if got.Reply == nil {
+		t.Fatal("expected hydrated Reply on SendMediaPayload")
+	}
+	if got.Reply.StanzaID != "AC3EFABA6337912886CED40C06A3256C" {
+		t.Fatalf("Reply.StanzaID = %q", got.Reply.StanzaID)
+	}
+	if got.Reply.Participant == nil || *got.Reply.Participant != senderJID {
+		t.Fatalf("Reply.Participant = %v, want %q", got.Reply.Participant, senderJID)
+	}
+	if len(got.Reply.QuotedProto) != 3 {
+		t.Fatalf("Reply.QuotedProto len = %d, want 3", len(got.Reply.QuotedProto))
+	}
+
+	rec, hist := doJSON(t, srv, http.MethodGet, "/api/v1/sessions/msg-sticker-reply/messages/chat/"+groupJID, testSuperadmin, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get chat messages: %d %v", rec.Code, hist)
+	}
+	msgs, _ := hist["messages"].([]any)
+	var foundOut map[string]any
+	for _, item := range msgs {
+		m, _ := item.(map[string]any)
+		if m["direction"] == "out" && m["msg_type"] == "sticker" {
+			foundOut = m
+			break
+		}
+	}
+	if foundOut == nil {
+		t.Fatalf("expected outgoing sticker row in chat history, got %v", msgs)
+	}
+	if foundOut["quoted_message_id"] != "AC3EFABA6337912886CED40C06A3256C" {
+		t.Fatalf("quoted_message_id = %v", foundOut["quoted_message_id"])
+	}
+	if foundOut["quoted_sender_jid"] != senderJID {
+		t.Fatalf("quoted_sender_jid = %v, want %q", foundOut["quoted_sender_jid"], senderJID)
+	}
+}
+
+func TestSendTextReplyPM_LIDLookupAndMissingWarning(t *testing.T) {
+	drv := &fakeDriver{autoConnect: true}
+	srv, a := newTestServerWithDriver(t, drv)
+	var logBuf bytes.Buffer
+	a.Logger = slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	fc := setupConnectedSession(t, drv, srv, "msg-pm-lid")
+
+	lidJID := "254275368255616@lid"
+	pnJID := "628123456789@s.whatsapp.net"
+	body := "halo dari lid"
+	_, err := a.DB.StoreApplyInboundMessage(t.Context(), "msg-pm-lid", store.MessageRecord{
+		MessageID:    "PM-LID-1",
+		SessionID:    "msg-pm-lid",
+		ChatJID:      lidJID,
+		SenderJID:    lidJID,
+		Direction:    "in",
+		MsgType:      "text",
+		Body:         &body,
+		MsgTimestamp: time.Now().UTC(),
+	}, &model.StoreMessageInput{
+		Op:          model.StoreOpStore,
+		ChatJID:     lidJID,
+		MessageID:   "PM-LID-1",
+		SenderJID:   lidJID,
+		TimestampMs: time.Now().UTC().UnixMilli(),
+		Kind:        "text",
+		Text:        &body,
+		ProtoBytes:  []byte{7, 8, 9},
+	}, true)
+	if err != nil {
+		t.Fatalf("StoreApplyInboundMessage: %v", err)
+	}
+
+	// Send reply targeting the PN JID even though the original message was stored under @lid.
+	rec, out := doJSON(t, srv, http.MethodPost, "/api/v1/sessions/msg-pm-lid/messages/text", testSuperadmin, map[string]any{
+		"to":       pnJID,
+		"text":     "balas ke pn",
+		"reply_to": "PM-LID-1",
+	})
+	if rec.Code != http.StatusOK || out["status"] != "sent" {
+		t.Fatalf("reply pm send_text: %d %v", rec.Code, out)
+	}
+
+	fc.mu.Lock()
+	if len(fc.sentTexts) != 1 {
+		fc.mu.Unlock()
+		t.Fatalf("expected 1 sentText, got %d", len(fc.sentTexts))
+	}
+	got := fc.sentTexts[0].Params
+	fc.mu.Unlock()
+	if got.ReplyParticipant == nil || *got.ReplyParticipant != lidJID {
+		t.Fatalf("ReplyParticipant = %v, want %q", got.ReplyParticipant, lidJID)
+	}
+	if len(got.ReplyQuotedProto) != 3 {
+		t.Fatalf("ReplyQuotedProto len = %d, want 3", len(got.ReplyQuotedProto))
+	}
+
+	// Missing reply_to must log a warning instead of failing silently.
+	rec, out = doJSON(t, srv, http.MethodPost, "/api/v1/sessions/msg-pm-lid/messages/text", testSuperadmin, map[string]any{
+		"to":       pnJID,
+		"text":     "missing quote",
+		"reply_to": "DOES-NOT-EXIST",
+	})
+	if rec.Code != http.StatusOK || out["status"] != "sent" {
+		t.Fatalf("missing reply send_text: %d %v", rec.Code, out)
+	}
+	if !strings.Contains(logBuf.String(), "reply_to message not found in store") {
+		t.Fatalf("expected warning log for missing reply_to, got %q", logBuf.String())
 	}
 }

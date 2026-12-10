@@ -40,29 +40,42 @@ func (w *whatsmeowClient) SendText(ctx context.Context, to string, params model.
 }
 
 func buildTextContextInfo(to string, params model.SendTextParams) *waE2E.ContextInfo {
-	var ctxInfo *waE2E.ContextInfo
-	if params.FakeReply != nil {
-		ctxInfo = buildFakeReplyContext(params.FakeReply)
-	} else if params.ReplyTo != nil && *params.ReplyTo != "" {
-		ctxInfo = &waE2E.ContextInfo{
-			StanzaID: proto.String(*params.ReplyTo),
-		}
-		if params.ReplyParticipant != nil && *params.ReplyParticipant != "" {
-			ctxInfo.Participant = proto.String(*params.ReplyParticipant)
-		}
-		if params.ReplyChat != nil && *params.ReplyChat != "" && *params.ReplyChat != to {
-			ctxInfo.RemoteJID = proto.String(*params.ReplyChat)
-		}
-		if qm := quotableMessage(params.ReplyQuotedProto, params.ReplyBody); qm != nil {
-			ctxInfo.QuotedMessage = qm
-		}
-	}
-
+	ctxInfo := buildReplyContextInfo(to, params.ReplyTo, params.ReplyChat, params.ReplyParticipant, params.ReplyQuotedProto, params.ReplyBody, params.FakeReply)
 	if len(params.Mentions) > 0 {
 		if ctxInfo == nil {
 			ctxInfo = &waE2E.ContextInfo{}
 		}
 		ctxInfo.MentionedJID = params.Mentions
+	}
+	return ctxInfo
+}
+
+func buildContextInfoFromReply(to string, replyTo *string, reply *model.ReplyContext, fakeReply *model.FakeReplyConfig) *waE2E.ContextInfo {
+	if reply != nil {
+		stanza := reply.StanzaID
+		return buildReplyContextInfo(to, &stanza, reply.RemoteJID, reply.Participant, reply.QuotedProto, reply.Body, fakeReply)
+	}
+	return buildReplyContextInfo(to, replyTo, nil, nil, nil, nil, fakeReply)
+}
+
+func buildReplyContextInfo(to string, replyTo, replyChat, replyParticipant *string, quotedProto []byte, replyBody *string, fakeReply *model.FakeReplyConfig) *waE2E.ContextInfo {
+	if fakeReply != nil {
+		return buildFakeReplyContext(fakeReply)
+	}
+	if replyTo == nil || *replyTo == "" {
+		return nil
+	}
+	ctxInfo := &waE2E.ContextInfo{
+		StanzaID: proto.String(*replyTo),
+	}
+	if replyParticipant != nil && *replyParticipant != "" {
+		ctxInfo.Participant = proto.String(*replyParticipant)
+	}
+	if replyChat != nil && *replyChat != "" && *replyChat != to {
+		ctxInfo.RemoteJID = proto.String(*replyChat)
+	}
+	if qm := quotableMessage(quotedProto, replyBody); qm != nil {
+		ctxInfo.QuotedMessage = qm
 	}
 	return ctxInfo
 }
@@ -240,9 +253,7 @@ func (w *whatsmeowClient) SendLocation(ctx context.Context, to string, params mo
 		DegreesLongitude: proto.Float64(params.Longitude),
 		Name:             params.Name,
 		Address:          params.Address,
-	}
-	if params.ReplyTo != nil && *params.ReplyTo != "" {
-		loc.ContextInfo = &waE2E.ContextInfo{StanzaID: params.ReplyTo, RemoteJID: proto.String(to)}
+		ContextInfo:      buildContextInfoFromReply(to, params.ReplyTo, params.Reply, nil),
 	}
 	resp, err := w.client.SendMessage(ctx, jid, &waE2E.Message{LocationMessage: loc})
 	if err != nil {
@@ -260,9 +271,7 @@ func (w *whatsmeowClient) SendContact(ctx context.Context, to string, params mod
 	cm := &waE2E.ContactMessage{
 		DisplayName: proto.String(params.Contact.DisplayName),
 		Vcard:       proto.String(vcard),
-	}
-	if params.ReplyTo != nil && *params.ReplyTo != "" {
-		cm.ContextInfo = &waE2E.ContextInfo{StanzaID: params.ReplyTo, RemoteJID: proto.String(to)}
+		ContextInfo: buildContextInfoFromReply(to, params.ReplyTo, params.Reply, nil),
 	}
 	resp, err := w.client.SendMessage(ctx, jid, &waE2E.Message{ContactMessage: cm})
 	if err != nil {

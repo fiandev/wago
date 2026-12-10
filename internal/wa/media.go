@@ -118,17 +118,8 @@ func (w *whatsmeowClient) DownloadMedia(ctx context.Context, params model.Downlo
 	return w.client.Download(ctx, downloadable)
 }
 
-func buildMediaContextInfo(to string, replyTo *string, fakeReply *model.FakeReplyConfig) *waE2E.ContextInfo {
-	if fakeReply != nil {
-		return buildFakeReplyContext(fakeReply)
-	}
-	if replyTo != nil && *replyTo != "" {
-		return &waE2E.ContextInfo{
-			StanzaID:  proto.String(*replyTo),
-			RemoteJID: proto.String(to),
-		}
-	}
-	return nil
+func buildMediaContextInfo(to string, replyTo *string, reply *model.ReplyContext, fakeReply *model.FakeReplyConfig) *waE2E.ContextInfo {
+	return buildContextInfoFromReply(to, replyTo, reply, fakeReply)
 }
 
 func (w *whatsmeowClient) SendImage(ctx context.Context, to string, params model.SendMediaPayload) (string, error) {
@@ -150,7 +141,7 @@ func (w *whatsmeowClient) SendImage(ctx context.Context, to string, params model
 			FileLength:    proto.Uint64(uint64(len(params.Data))),
 			Mimetype:      proto.String(params.Mimetype),
 			Caption:       params.Caption,
-			ContextInfo:   buildMediaContextInfo(to, params.ReplyTo, params.FakeReply),
+			ContextInfo:   buildMediaContextInfo(to, params.ReplyTo, params.Reply, params.FakeReply),
 		},
 	}
 	resp, err := w.client.SendMessage(ctx, jid, msg)
@@ -179,7 +170,7 @@ func (w *whatsmeowClient) SendVideo(ctx context.Context, to string, params model
 			FileLength:    proto.Uint64(uint64(len(params.Data))),
 			Mimetype:      proto.String(params.Mimetype),
 			Caption:       params.Caption,
-			ContextInfo:   buildMediaContextInfo(to, params.ReplyTo, params.FakeReply),
+			ContextInfo:   buildMediaContextInfo(to, params.ReplyTo, params.Reply, params.FakeReply),
 		},
 	}
 	resp, err := w.client.SendMessage(ctx, jid, msg)
@@ -210,7 +201,7 @@ func (w *whatsmeowClient) SendAudio(ctx context.Context, to string, params model
 			PTT:           proto.Bool(params.PTT),
 			Seconds:       params.Seconds,
 			Waveform:      params.Waveform,
-			ContextInfo:   buildMediaContextInfo(to, params.ReplyTo, nil),
+			ContextInfo:   buildMediaContextInfo(to, params.ReplyTo, params.Reply, nil),
 		},
 	}
 	resp, err := w.client.SendMessage(ctx, jid, msg)
@@ -240,7 +231,7 @@ func (w *whatsmeowClient) SendDocument(ctx context.Context, to string, params mo
 			Mimetype:      proto.String(params.Mimetype),
 			FileName:      proto.String(params.Filename),
 			Caption:       params.Caption,
-			ContextInfo:   buildMediaContextInfo(to, params.ReplyTo, params.FakeReply),
+			ContextInfo:   buildMediaContextInfo(to, params.ReplyTo, params.Reply, params.FakeReply),
 		},
 	}
 	resp, err := w.client.SendMessage(ctx, jid, msg)
@@ -268,7 +259,7 @@ func (w *whatsmeowClient) SendSticker(ctx context.Context, to string, params mod
 			FileEncSHA256: up.FileEncSHA256,
 			FileLength:    proto.Uint64(uint64(len(params.Data))),
 			Mimetype:      proto.String(params.Mimetype),
-			ContextInfo:   buildMediaContextInfo(to, params.ReplyTo, nil),
+			ContextInfo:   buildMediaContextInfo(to, params.ReplyTo, params.Reply, nil),
 		},
 	}
 	resp, err := w.client.SendMessage(ctx, jid, msg)

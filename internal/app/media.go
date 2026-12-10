@@ -202,12 +202,20 @@ func (a *App) sendMediaCommon(
 	}
 
 	a.applyAutoPresence(ctx, c, to)
+	rc, err := a.resolveReplyContext(ctx, sessionID, c, to, replyTo, nil, fakeReply)
+	if err != nil {
+		if recorded {
+			_ = a.DB.ForgetNewChat(ctx, sessionID, to)
+		}
+		return model.SendResponse{}, err
+	}
 	payload := model.SendMediaPayload{
 		Data:      data,
 		Mimetype:  mimetype,
 		Caption:   caption,
 		Filename:  filename,
 		ReplyTo:   replyTo,
+		Reply:     rc,
 		FakeReply: fakeReply,
 		PTT:       ptt,
 		Seconds:   seconds,
@@ -236,7 +244,7 @@ func (a *App) sendMediaCommon(
 		return model.SendResponse{}, err
 	}
 
-	a.recordOutgoingHistory(ctx, sessionID, msgID, to, kind, caption, replyTo, nil)
+	a.recordOutgoingHistory(ctx, sessionID, msgID, to, kind, caption, replyTo, quotedSender(rc))
 	now := time.Now().UTC().Unix()
 	return model.SendResponse{
 		Status:    "sent",

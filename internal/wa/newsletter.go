@@ -94,7 +94,7 @@ func buildNewsletterAdminInviteMessage(to string, params model.SendNewsletterAdm
 			NewsletterName:   proto.String(params.NewsletterName),
 			Caption:          params.Caption,
 			InviteExpiration: params.InviteExpiration,
-			ContextInfo:      buildMediaContextInfo(to, params.ReplyTo, nil),
+			ContextInfo:      buildMediaContextInfo(to, params.ReplyTo, nil, nil),
 		},
 	}
 }
@@ -105,7 +105,7 @@ func buildNewsletterFollowerInviteMessage(to string, params model.SendNewsletter
 			NewsletterJID:  proto.String(params.NewsletterJID),
 			NewsletterName: proto.String(params.NewsletterName),
 			Caption:        params.Caption,
-			ContextInfo:    buildMediaContextInfo(to, params.ReplyTo, nil),
+			ContextInfo:    buildMediaContextInfo(to, params.ReplyTo, nil, nil),
 		},
 	}
 }

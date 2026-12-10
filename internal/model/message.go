@@ -91,6 +91,15 @@ type ContactCard struct {
 	Organization *string        `json:"organization,omitempty"`
 }
 
+// ReplyContext carries hydrated WhatsApp quote metadata resolved from the message store.
+type ReplyContext struct {
+	StanzaID    string
+	RemoteJID   *string
+	Participant *string
+	QuotedProto []byte
+	Body        *string
+}
+
 // SendTextParams carries normalized parameters for sending a text message.
 type SendTextParams struct {
 	Text             string
@@ -111,12 +120,14 @@ type SendLocationParams struct {
 	Name      *string
 	Address   *string
 	ReplyTo   *string
+	Reply     *ReplyContext
 }
 
 // SendContactParams carries parameters for sending a contact card.
 type SendContactParams struct {
 	Contact ContactCard
 	ReplyTo *string
+	Reply   *ReplyContext
 }
 
 // SendPollParams carries parameters for sending a poll creation message.
@@ -194,6 +205,7 @@ type SendMediaPayload struct {
 	Caption   *string
 	Filename  string
 	ReplyTo   *string
+	Reply     *ReplyContext
 	FakeReply *FakeReplyConfig
 	PTT       bool
 	Seconds   *uint32

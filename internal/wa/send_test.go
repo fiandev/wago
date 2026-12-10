@@ -75,3 +75,38 @@ func TestBuildTextContextInfo_CrossChatAndFallbackBody(t *testing.T) {
 		t.Fatalf("QuotedMessage.Conversation = %q, want %q", ci.GetQuotedMessage().GetConversation(), body)
 	}
 }
+
+func TestBuildMediaContextInfo_WithReplyContext(t *testing.T) {
+	orig := &waE2E.Message{
+		Conversation: proto.String("pesan asli"),
+	}
+	raw, err := proto.Marshal(orig)
+	if err != nil {
+		t.Fatalf("marshal orig: %v", err)
+	}
+
+	replyTo := "MSG-STICKER-1"
+	participant := "254275368255616@lid"
+	body := "pesan asli"
+	ci := buildMediaContextInfo("120363413932579966@g.us", &replyTo, &model.ReplyContext{
+		StanzaID:    replyTo,
+		Participant: &participant,
+		QuotedProto: raw,
+		Body:        &body,
+	}, nil)
+	if ci == nil {
+		t.Fatal("expected non-nil ContextInfo")
+	}
+	if ci.GetStanzaID() != replyTo {
+		t.Fatalf("StanzaID = %q, want %q", ci.GetStanzaID(), replyTo)
+	}
+	if ci.GetParticipant() != participant {
+		t.Fatalf("Participant = %q, want %q", ci.GetParticipant(), participant)
+	}
+	if ci.RemoteJID != nil {
+		t.Fatalf("expected RemoteJID nil for same-chat media reply, got %q", ci.GetRemoteJID())
+	}
+	if ci.GetQuotedMessage().GetConversation() != body {
+		t.Fatalf("QuotedMessage.Conversation = %q, want %q", ci.GetQuotedMessage().GetConversation(), body)
+	}
+}

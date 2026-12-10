@@ -151,8 +151,17 @@ func (a *App) SendText(ctx context.Context, sessionID, rawTo string, params mode
 	}
 
 	a.applyAutoPresence(ctx, c, to)
-	if err := a.resolveReplyContext(ctx, sessionID, c, to, &params); err != nil {
+	rc, err := a.resolveReplyContext(ctx, sessionID, c, to, params.ReplyTo, params.ReplyChat, params.FakeReply)
+	if err != nil {
 		return model.SendResponse{}, err
+	}
+	if rc != nil {
+		if rc.RemoteJID != nil {
+			params.ReplyChat = rc.RemoteJID
+		}
+		params.ReplyParticipant = rc.Participant
+		params.ReplyQuotedProto = rc.QuotedProto
+		params.ReplyBody = rc.Body
 	}
 	msgID, err := c.SendText(ctx, to, params)
 	if err != nil {
@@ -168,43 +177,92 @@ func (a *App) SendText(ctx context.Context, sessionID, rawTo string, params mode
 	return model.SendResponse{MessageID: &msgID, Timestamp: &ts, To: &to, Status: "sent"}, nil
 }
 
-func (a *App) resolveReplyContext(ctx context.Context, sessionID string, c wa.SessionClient, to string, params *model.SendTextParams) error {
-	if params.FakeReply != nil || params.ReplyTo == nil || *params.ReplyTo == "" {
+func quotedSender(rc *model.ReplyContext) *string {
+	if rc == nil {
 		return nil
 	}
-	replyChat := to
-	if params.ReplyChat != nil && *params.ReplyChat != "" {
-		resolved, err := resolveTargetJID(ctx, c, *params.ReplyChat)
+	return rc.Participant
+}
+
+func (a *App) resolveReplyContext(ctx context.Context, sessionID string, c wa.SessionClient, to string, replyTo, replyChat *string, fakeReply *model.FakeReplyConfig) (*model.ReplyContext, error) {
+	if fakeReply != nil || replyTo == nil || strings.TrimSpace(*replyTo) == "" {
+		return nil, nil
+	}
+	stanzaID := strings.TrimSpace(*replyTo)
+	targetChat := to
+	explicitChat := false
+	if replyChat != nil && strings.TrimSpace(*replyChat) != "" {
+		resolved, err := resolveTargetJID(ctx, c, *replyChat)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		replyChat = resolved
-		params.ReplyChat = &replyChat
+		targetChat = resolved
+		explicitChat = true
+	}
+	rc := &model.ReplyContext{StanzaID: stanzaID}
+	if explicitChat && targetChat != to {
+		rc.RemoteJID = &targetChat
 	}
 	if a.DB == nil {
-		return nil
+		if a.Logger != nil {
+			a.Logger.Warn("reply_to lookup skipped: store database not configured",
+				"session_id", sessionID, "reply_to", stanzaID, "chat_jid", targetChat)
+		}
+		return rc, nil
 	}
-	chatKeys := a.resolveStoreChatKeys(ctx, c, sessionID, replyChat)
-	stored, protoBytes, err := a.DB.StoreGetMessage(ctx, sessionID, chatKeys, *params.ReplyTo)
-	if err != nil || stored == nil {
-		return nil
+	chatKeys := a.resolveStoreChatKeys(ctx, c, sessionID, targetChat)
+	stored, protoBytes, err := a.DB.StoreGetMessage(ctx, sessionID, chatKeys, stanzaID)
+	if err != nil {
+		if a.Logger != nil {
+			a.Logger.Warn("reply_to lookup failed",
+				"session_id", sessionID, "reply_to", stanzaID, "chat_jid", targetChat, "error", err)
+		}
+		return rc, nil
+	}
+	if stored == nil && !explicitChat {
+		stored, protoBytes, err = a.DB.StoreGetMessageByID(ctx, sessionID, stanzaID)
+		if err != nil {
+			if a.Logger != nil {
+				a.Logger.Warn("reply_to fallback lookup failed",
+					"session_id", sessionID, "reply_to", stanzaID, "chat_jid", targetChat, "error", err)
+			}
+			return rc, nil
+		}
+	}
+	if stored == nil {
+		if a.Logger != nil {
+			a.Logger.Warn("reply_to message not found in store; sending without quoted_message",
+				"session_id", sessionID, "reply_to", stanzaID, "chat_jid", targetChat, "chat_keys", chatKeys)
+		}
+		return rc, nil
 	}
 	if stored.FromMe {
 		dev := c.DeviceInfo()
 		if dev.PhoneNumber != nil && *dev.PhoneNumber != "" {
 			p := stripJIDDevice(*dev.PhoneNumber)
-			params.ReplyParticipant = &p
+			rc.Participant = &p
+		} else if dev.LID != nil && *dev.LID != "" {
+			p := stripJIDDevice(*dev.LID)
+			rc.Participant = &p
 		}
 	} else if stored.SenderJID != "" {
 		p := stripJIDDevice(stored.SenderJID)
-		params.ReplyParticipant = &p
-	} else if model.IsDirectChat(replyChat) {
-		p := stripJIDDevice(replyChat)
-		params.ReplyParticipant = &p
+		rc.Participant = &p
+	} else if model.IsDirectChat(targetChat) {
+		p := stripJIDDevice(targetChat)
+		rc.Participant = &p
 	}
-	params.ReplyQuotedProto = protoBytes
-	params.ReplyBody = stored.Text
-	return nil
+	rc.QuotedProto = protoBytes
+	rc.Body = stored.Text
+	if len(protoBytes) == 0 && (stored.Text == nil || *stored.Text == "") {
+		if a.Logger != nil {
+			a.Logger.Warn("reply_to message found in store without proto or body",
+				"session_id", sessionID, "reply_to", stanzaID, "chat_jid", targetChat, "msg_type", stored.Kind)
+		}
+		empty := ""
+		rc.Body = &empty
+	}
+	return rc, nil
 }
 
 // SendLocation sends a location message.
@@ -222,6 +280,11 @@ func (a *App) SendLocation(ctx context.Context, sessionID, rawTo string, params 
 		return model.SendResponse{}, err
 	}
 	a.applyAutoPresence(ctx, c, to)
+	rc, err := a.resolveReplyContext(ctx, sessionID, c, to, params.ReplyTo, nil, nil)
+	if err != nil {
+		return model.SendResponse{}, err
+	}
+	params.Reply = rc
 	msgID, err := c.SendLocation(ctx, to, params)
 	if err != nil {
 		if recorded {
@@ -229,7 +292,7 @@ func (a *App) SendLocation(ctx context.Context, sessionID, rawTo string, params 
 		}
 		return model.SendResponse{}, err
 	}
-	a.recordOutgoingHistory(ctx, sessionID, msgID, to, "location", params.Name, nil, nil)
+	a.recordOutgoingHistory(ctx, sessionID, msgID, to, "location", params.Name, params.ReplyTo, quotedSender(rc))
 	ts := time.Now().UTC().Unix()
 	return model.SendResponse{MessageID: &msgID, Timestamp: &ts, To: &to, Status: "sent"}, nil
 }
@@ -252,6 +315,11 @@ func (a *App) SendContact(ctx context.Context, sessionID, rawTo string, params m
 		return model.SendResponse{}, err
 	}
 	a.applyAutoPresence(ctx, c, to)
+	rc, err := a.resolveReplyContext(ctx, sessionID, c, to, params.ReplyTo, nil, nil)
+	if err != nil {
+		return model.SendResponse{}, err
+	}
+	params.Reply = rc
 	msgID, err := c.SendContact(ctx, to, params)
 	if err != nil {
 		if recorded {
@@ -260,7 +328,7 @@ func (a *App) SendContact(ctx context.Context, sessionID, rawTo string, params m
 		return model.SendResponse{}, err
 	}
 	label := params.Contact.DisplayName
-	a.recordOutgoingHistory(ctx, sessionID, msgID, to, "contact", &label, params.ReplyTo, nil)
+	a.recordOutgoingHistory(ctx, sessionID, msgID, to, "contact", &label, params.ReplyTo, quotedSender(rc))
 	ts := time.Now().UTC().Unix()
 	return model.SendResponse{MessageID: &msgID, Timestamp: &ts, To: &to, Status: "sent"}, nil
 }

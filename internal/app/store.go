@@ -14,6 +14,16 @@ func (a *App) resolveStoreChatKeys(ctx context.Context, c wa.SessionClient, sess
 		if resolved := c.ResolveLID(ctx, parsedJID); resolved != "" && resolved != parsedJID {
 			aliases = append(aliases, resolved)
 		}
+		if cc, ok := c.(wa.ContactsClient); ok {
+			if entry, err := cc.ResolveLIDEntry(ctx, parsedJID); err == nil && entry != nil {
+				if entry.PhoneNumber != "" {
+					aliases = append(aliases, entry.PhoneNumber+"@s.whatsapp.net")
+				}
+				if entry.LID != "" {
+					aliases = append(aliases, entry.LID+"@lid")
+				}
+			}
+		}
 	}
 	keys, err := a.DB.StoreChatKeyCandidates(ctx, sessionID, parsedJID, aliases...)
 	if err != nil || len(keys) == 0 {

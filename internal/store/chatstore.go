@@ -243,19 +243,34 @@ func (d *DB) StoreChatKeyCandidates(ctx context.Context, sessionID, rawChat stri
 		}
 	}
 
-	rows, err := d.QueryContext(ctx,
-		d.Rebind(`SELECT jid, lid_jid FROM contacts WHERE session_id = ? AND (jid = ? OR lid_jid = ?)`),
-		sessionID, norm, norm,
-	)
-	if err == nil {
-		defer func() { _ = rows.Close() }()
-		for rows.Next() {
-			var jid string
-			var lid sql.NullString
-			if scanErr := rows.Scan(&jid, &lid); scanErr == nil {
-				add(jid)
-				if lid.Valid {
-					add(lid.String)
+	seed := make([]string, 0, len(seen))
+	for k := range seen {
+		seed = append(seed, k)
+	}
+	if len(seed) > 0 {
+		args := make([]any, 0, 1+2*len(seed))
+		args = append(args, sessionID)
+		for _, s := range seed {
+			args = append(args, s)
+		}
+		for _, s := range seed {
+			args = append(args, s)
+		}
+		ph := inPlaceholders(len(seed))
+		rows, err := d.QueryContext(ctx,
+			d.Rebind(fmt.Sprintf(`SELECT jid, lid_jid FROM contacts WHERE session_id = ? AND (jid IN (%s) OR lid_jid IN (%s))`, ph, ph)),
+			args...,
+		)
+		if err == nil {
+			defer func() { _ = rows.Close() }()
+			for rows.Next() {
+				var jid string
+				var lid sql.NullString
+				if scanErr := rows.Scan(&jid, &lid); scanErr == nil {
+					add(jid)
+					if lid.Valid {
+						add(lid.String)
+					}
 				}
 			}
 		}
@@ -1546,6 +1561,33 @@ func (d *DB) StoreGetMessage(ctx context.Context, sessionID string, chatKeys []s
 	rows, err := d.QueryContext(ctx, d.Rebind(q), args...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("store get message: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		return nil, nil, rows.Err()
+	}
+	m, err := scanWireMessage(rows)
+	if err != nil {
+		return nil, nil, err
+	}
+	var raw []byte
+	if m.Proto != nil {
+		raw, _ = base64.StdEncoding.DecodeString(*m.Proto)
+	}
+	return &m, raw, nil
+}
+
+// StoreGetMessageByID returns one message by sessionID + messageID across all chats, or nil when absent.
+func (d *DB) StoreGetMessageByID(ctx context.Context, sessionID, msgID string) (*model.WireMessage, []byte, error) {
+	q := fmt.Sprintf(`SELECT %s
+		FROM messages m
+		LEFT JOIN message_stars ms ON ms.session_id = m.session_id AND ms.chat_jid = m.chat_jid AND ms.message_id = m.message_id
+		WHERE m.session_id = ? AND m.message_id = ?
+		ORDER BY m.timestamp_ms DESC
+		LIMIT 1`, d.messageSelectCols())
+	rows, err := d.QueryContext(ctx, d.Rebind(q), sessionID, msgID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("store get message by id: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	if !rows.Next() {

@@ -45,6 +45,19 @@ func (a *App) SendRich(ctx context.Context, sessionID, rawTo, msgType string, pa
 	}
 
 	a.applyAutoPresence(ctx, c, to)
+	rc, err := a.resolveReplyContext(ctx, sessionID, c, to, replyTo, nil, nil)
+	if err != nil {
+		if recorded {
+			_ = a.DB.ForgetNewChat(ctx, sessionID, to)
+		}
+		return model.SendResponse{}, err
+	}
+	if rc != nil {
+		payload = wa.SendRichPayload{
+			Payload: payload,
+			Reply:   rc,
+		}
+	}
 	msgID, err := c.SendRichMessage(ctx, to, payload)
 	if err != nil {
 		if recorded {
@@ -53,7 +66,7 @@ func (a *App) SendRich(ctx context.Context, sessionID, rawTo, msgType string, pa
 		return model.SendResponse{}, err
 	}
 
-	a.recordOutgoingHistory(ctx, sessionID, msgID, to, msgType, historyBody, replyTo, nil)
+	a.recordOutgoingHistory(ctx, sessionID, msgID, to, msgType, historyBody, replyTo, quotedSender(rc))
 	now := time.Now().UTC().Unix()
 	return model.SendResponse{
 		Status:    "sent",
