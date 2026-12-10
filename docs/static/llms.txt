@@ -1,0 +1,57 @@
+# wago
+
+> Lightweight WhatsApp API gateway written in Go. Multi-session, webhook-driven, backed by a Go runtime. Each session runs on either the whatsmeow multi-device client (QR/pair code) or Meta's official WhatsApp Cloud API, behind the same REST surface.
+
+wago exposes WhatsApp's messaging, group, presence, and call signalling
+over an HTTP+JSON API. Sessions are QR- or phone-code paired (provider
+`whatsapp_web`) or attached to a Meta WABA (provider `whatsapp_cloud`),
+isolated per storage directory, and persisted to Postgres, MySQL, or SQLite. All
+inbound WA events fan out to registered webhooks (HMAC-SHA256 signed).
+
+Auth is Bearer JWT. Base URL `/api/v1`. Swagger UI at `/swagger-ui`.
+
+## Getting started
+
+- [Introduction](https://wago.example.com/docs/intro): what wago is, what it is not.
+- [Installation](https://wago.example.com/docs/installation): binary release, docker, source build (Linux/macOS/Windows GNU toolchain).
+- [Getting started](https://wago.example.com/docs/getting-started): first session, pair, first message.
+- [Authentication](https://wago.example.com/docs/authentication): JWT bearer, superadmin token, per-session scopes.
+- [Dashboard](https://wago.example.com/docs/dashboard): the bundled UI at `/`.
+
+## API reference
+
+- [Sessions](https://wago.example.com/docs/api/sessions): create, list, get, delete (cascade), pair (QR + phone code), connect, disconnect, status, device info.
+- [Messages](https://wago.example.com/docs/api/messages): text, image, video, audio, document, sticker, location, contact, poll, buttons, list, interactive/native-flow, reactions, edit, revoke, view-once, forward, star, pin.
+- [Groups](https://wago.example.com/docs/api/groups): create, info, participants, admins, settings (announce/locked/ephemeral), invite links, join/leave.
+- [Contacts](https://wago.example.com/docs/api/contacts): `is_on_whatsapp` bulk check, get profile, get picture, get status, block/unblock, list cached directory, resolve LID ↔ phone number, save/rename a contact.
+- [Presence](https://wago.example.com/docs/api/presence): subscribe, send composing/paused/recording.
+- [Media](https://wago.example.com/docs/api/media): upload from URL or multipart, download by media_key.
+- [Calls](https://wago.example.com/docs/api/calls): ring (audio/video kind), reject, accept, terminate. Signalling only — no media plane.
+- [Webhooks](https://wago.example.com/docs/api/webhooks): register, list, delete, re-enable, HMAC signature, retries, circuit breaker + auto-disable after 100 consecutive failures; a message the server redelivers (offline replay, then live) is forwarded once per session; message events carry both `from`/`from_phone` and `chat`/`chat_phone` so an outbound send's recipient resolves to a plain phone number too.
+- [Health](https://wago.example.com/docs/api/health): `/livez` (static), `/readyz` (DB probe + session count), `/health` (legacy alias), `/metrics` (Prometheus).
+- [Privacy](https://wago.example.com/docs/api/privacy): read receipts, last seen, online, profile visibility, groups add.
+- [Mex](https://wago.example.com/docs/api/mex): raw MEX GraphQL passthrough.
+- [Operations](https://wago.example.com/docs/api/operations): admin — session runtime introspection, force reconnect, purge storage.
+- [NATS](https://wago.example.com/docs/api/nats): optional JetStream fan-out of every session event to a stream, one subject per event kind.
+- [Business](https://wago.example.com/docs/api/business): catalog, collections, orders, profile update, remove cover photo.
+- [Bots](https://wago.example.com/docs/api/bots): list bots in a session, sending-capping status.
+- [Labels & Quick Replies](https://wago.example.com/docs/api/labels): create/delete labels, label chats and messages, upsert/delete quick replies, link-previews setting.
+- [Newsletter](https://wago.example.com/docs/api/newsletter): list subscribed, metadata, create, join/leave, delete, change owner/demote admin, admin info, followers, mute.
+- [Scheduled Send](https://wago.example.com/docs/api/scheduled): park a message now, dispatch it later.
+- [Blast](https://wago.example.com/docs/api/blast): fan one payload out to many recipients with pacing, dedup, retry, and a dead-letter queue.
+- [Message Search](https://wago.example.com/docs/api/search): full-text search over stored message history, per-session and fleet-wide.
+- [Tokens](https://wago.example.com/docs/api/tokens): mint, list, and revoke bearer tokens scoped to a specific set of sessions.
+- [Cloud API](https://wago.example.com/docs/api/cloud): run a session on Meta's official WhatsApp Cloud API. Embedded Signup and BSP credit-line sharing; the same `/messages/*` routes plus templates, Flows (incl. an encrypted Data Exchange endpoint that forwards to your backend), commerce/catalog, payments (IN/SG); template, QR code, phone number, business profile, blocked user and webhook subscription management; analytics and billing. Meta webhooks are normalized into the same `message` event, and delivery/payment statuses arrive as structured `receipt` events.
+
+## Runtime
+
+- Multi-DB backend: Postgres (deadpool), MySQL (mysql_async), SQLite (default, zero-config).
+- Multi-device WhatsApp client via `whatsmeow`.
+- Prometheus metrics on `/metrics`.
+- Circuit breaker per webhook URL: OPEN at 25 consecutive failures (5 min cooldown), hard-disable at 100 failures (persists `disabled_at`, `disabled_reason`).
+- Windows binaries built with `x86_64-pc-windows-gnu` (statically linked MinGW runtime — no VCRUNTIME140 dependency).
+
+## Source
+
+- GitHub: https://github.com/fiandev/wago
+- Docs source: https://github.com/fiandev/wago-doc
