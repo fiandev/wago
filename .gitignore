@@ -1,6 +1,7 @@
 *.md
 !README.md
 !GEMINI.md
+!docs/**/*.md
 bin/
 coverage.out
 .env*
