@@ -24,26 +24,7 @@ func (w *whatsmeowClient) SendText(ctx context.Context, to string, params model.
 		return "", &model.InvalidJIDError{Raw: to}
 	}
 
-	var ctxInfo *waE2E.ContextInfo
-	if params.FakeReply != nil {
-		ctxInfo = buildFakeReplyContext(params.FakeReply)
-	} else if params.ReplyTo != nil && *params.ReplyTo != "" {
-		replyChat := to
-		if params.ReplyChat != nil && *params.ReplyChat != "" {
-			replyChat = *params.ReplyChat
-		}
-		ctxInfo = &waE2E.ContextInfo{
-			StanzaID:  proto.String(*params.ReplyTo),
-			RemoteJID: proto.String(replyChat),
-		}
-	}
-
-	if len(params.Mentions) > 0 {
-		if ctxInfo == nil {
-			ctxInfo = &waE2E.ContextInfo{}
-		}
-		ctxInfo.MentionedJID = params.Mentions
-	}
+	ctxInfo := buildTextContextInfo(to, params)
 
 	msg := &waE2E.Message{
 		ExtendedTextMessage: &waE2E.ExtendedTextMessage{
@@ -56,6 +37,74 @@ func (w *whatsmeowClient) SendText(ctx context.Context, to string, params model.
 		return "", err
 	}
 	return resp.ID, nil
+}
+
+func buildTextContextInfo(to string, params model.SendTextParams) *waE2E.ContextInfo {
+	var ctxInfo *waE2E.ContextInfo
+	if params.FakeReply != nil {
+		ctxInfo = buildFakeReplyContext(params.FakeReply)
+	} else if params.ReplyTo != nil && *params.ReplyTo != "" {
+		ctxInfo = &waE2E.ContextInfo{
+			StanzaID: proto.String(*params.ReplyTo),
+		}
+		if params.ReplyParticipant != nil && *params.ReplyParticipant != "" {
+			ctxInfo.Participant = proto.String(*params.ReplyParticipant)
+		}
+		if params.ReplyChat != nil && *params.ReplyChat != "" && *params.ReplyChat != to {
+			ctxInfo.RemoteJID = proto.String(*params.ReplyChat)
+		}
+		if qm := quotableMessage(params.ReplyQuotedProto, params.ReplyBody); qm != nil {
+			ctxInfo.QuotedMessage = qm
+		}
+	}
+
+	if len(params.Mentions) > 0 {
+		if ctxInfo == nil {
+			ctxInfo = &waE2E.ContextInfo{}
+		}
+		ctxInfo.MentionedJID = params.Mentions
+	}
+	return ctxInfo
+}
+
+func quotableMessage(raw []byte, fallbackBody *string) *waE2E.Message {
+	if len(raw) > 0 {
+		var m waE2E.Message
+		if err := proto.Unmarshal(raw, &m); err == nil {
+			if base := baseStoreMessage(&m); base != nil {
+				q := proto.Clone(base).(*waE2E.Message)
+				if q.ExtendedTextMessage != nil {
+					q.ExtendedTextMessage.ContextInfo = nil
+				}
+				if q.ImageMessage != nil {
+					q.ImageMessage.ContextInfo = nil
+				}
+				if q.VideoMessage != nil {
+					q.VideoMessage.ContextInfo = nil
+				}
+				if q.AudioMessage != nil {
+					q.AudioMessage.ContextInfo = nil
+				}
+				if q.DocumentMessage != nil {
+					q.DocumentMessage.ContextInfo = nil
+				}
+				if q.StickerMessage != nil {
+					q.StickerMessage.ContextInfo = nil
+				}
+				if q.ContactMessage != nil {
+					q.ContactMessage.ContextInfo = nil
+				}
+				if q.LocationMessage != nil {
+					q.LocationMessage.ContextInfo = nil
+				}
+				return q
+			}
+		}
+	}
+	if fallbackBody != nil {
+		return &waE2E.Message{Conversation: proto.String(*fallbackBody)}
+	}
+	return nil
 }
 
 func (w *whatsmeowClient) EditMessage(ctx context.Context, to, messageID, text string) (string, error) {

@@ -93,12 +93,15 @@ type ContactCard struct {
 
 // SendTextParams carries normalized parameters for sending a text message.
 type SendTextParams struct {
-	Text        string
-	ReplyTo     *string
-	ReplyChat   *string
-	Mentions    []string
-	FakeReply   *FakeReplyConfig
-	LinkPreview bool
+	Text             string
+	ReplyTo          *string
+	ReplyChat        *string
+	ReplyParticipant *string
+	ReplyQuotedProto []byte
+	ReplyBody        *string
+	Mentions         []string
+	FakeReply        *FakeReplyConfig
+	LinkPreview      bool
 }
 
 // SendLocationParams carries parameters for sending a location message.

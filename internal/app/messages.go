@@ -151,6 +151,9 @@ func (a *App) SendText(ctx context.Context, sessionID, rawTo string, params mode
 	}
 
 	a.applyAutoPresence(ctx, c, to)
+	if err := a.resolveReplyContext(ctx, sessionID, c, to, &params); err != nil {
+		return model.SendResponse{}, err
+	}
 	msgID, err := c.SendText(ctx, to, params)
 	if err != nil {
 		if recorded {
@@ -160,9 +163,48 @@ func (a *App) SendText(ctx context.Context, sessionID, rawTo string, params mode
 	}
 
 	body := params.Text
-	a.recordOutgoingHistory(ctx, sessionID, msgID, to, "text", &body, params.ReplyTo, nil)
+	a.recordOutgoingHistory(ctx, sessionID, msgID, to, "text", &body, params.ReplyTo, params.ReplyParticipant)
 	ts := time.Now().UTC().Unix()
 	return model.SendResponse{MessageID: &msgID, Timestamp: &ts, To: &to, Status: "sent"}, nil
+}
+
+func (a *App) resolveReplyContext(ctx context.Context, sessionID string, c wa.SessionClient, to string, params *model.SendTextParams) error {
+	if params.FakeReply != nil || params.ReplyTo == nil || *params.ReplyTo == "" {
+		return nil
+	}
+	replyChat := to
+	if params.ReplyChat != nil && *params.ReplyChat != "" {
+		resolved, err := resolveTargetJID(ctx, c, *params.ReplyChat)
+		if err != nil {
+			return err
+		}
+		replyChat = resolved
+		params.ReplyChat = &replyChat
+	}
+	if a.DB == nil {
+		return nil
+	}
+	chatKeys := a.resolveStoreChatKeys(ctx, c, sessionID, replyChat)
+	stored, protoBytes, err := a.DB.StoreGetMessage(ctx, sessionID, chatKeys, *params.ReplyTo)
+	if err != nil || stored == nil {
+		return nil
+	}
+	if stored.FromMe {
+		dev := c.DeviceInfo()
+		if dev.PhoneNumber != nil && *dev.PhoneNumber != "" {
+			p := stripJIDDevice(*dev.PhoneNumber)
+			params.ReplyParticipant = &p
+		}
+	} else if stored.SenderJID != "" {
+		p := stripJIDDevice(stored.SenderJID)
+		params.ReplyParticipant = &p
+	} else if model.IsDirectChat(replyChat) {
+		p := stripJIDDevice(replyChat)
+		params.ReplyParticipant = &p
+	}
+	params.ReplyQuotedProto = protoBytes
+	params.ReplyBody = stored.Text
+	return nil
 }
 
 // SendLocation sends a location message.

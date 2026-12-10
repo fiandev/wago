@@ -59,6 +59,9 @@ func NewRouter(a *app.App) *Server {
 	humaCfg.OpenAPIPath = "/api-docs/openapi"
 	humaCfg.DocsPath = "/swagger-ui"
 	humaCfg.SchemasPath = ""
+	// Match Rust serde's default of ignoring unknown JSON fields (e.g. callers
+	// forwarding a MediaPointer with mimetype/width/height to /media/download).
+	humaCfg.AllowAdditionalPropertiesByDefault = true
 	if a.Config.PublicBaseURL != "" {
 		humaCfg.Servers = []*huma.Server{
 			{URL: strings.TrimRight(a.Config.PublicBaseURL, "/")},

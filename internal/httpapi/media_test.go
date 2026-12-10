@@ -107,6 +107,27 @@ func TestMediaUploadAndDownload(t *testing.T) {
 	if out["data"] != base64.StdEncoding.EncodeToString([]byte("downloaded-bytes")) {
 		t.Fatalf("unexpected download data: %v", out)
 	}
+
+	// Forwarding a full MediaPointer / UploadMediaResponse (with extra fields
+	// like mimetype, width, height, kind) must also succeed -> 200.
+	rec, out = doJSON(t, srv, http.MethodPost, "/api/v1/sessions/media1/media/download", testSuperadmin, map[string]any{
+		"direct_path":     "/o1/v/t24/f2/m628/test",
+		"media_key":       "iOsls0pUNqkK7+hIPIraevPoravMRlLmnsAYC5hCQbs=",
+		"file_sha256":     "1zliEoc4zr99+VZxGSNAxUlok/FMpAJp/l0KjxQ6RL0=",
+		"file_enc_sha256": "YhYEoeZ5fhOdYjSbiPooHqaO+y/3iSxJ7JIv5M/rQB4=",
+		"file_length":     157541,
+		"media_type":      "video",
+		"mimetype":        "video/mp4",
+		"width":           720,
+		"height":          1280,
+		"kind":            "video",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("download_media with extra fields: %d %s", rec.Code, rec.Body.String())
+	}
+	if out["data"] != base64.StdEncoding.EncodeToString([]byte("downloaded-bytes")) {
+		t.Fatalf("unexpected download data: %v", out)
+	}
 }
 
 func TestMediaMessagesSend(t *testing.T) {

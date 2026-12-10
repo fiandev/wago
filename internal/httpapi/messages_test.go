@@ -5,6 +5,9 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/fiandev/wago/internal/model"
+	"github.com/fiandev/wago/internal/store"
 )
 
 func setupConnectedSession(t *testing.T, drv *fakeDriver, srv *Server, id string) *fakeClient {
@@ -257,5 +260,65 @@ func TestMessagesScheduleAndNewChatRollback(t *testing.T) {
 	}
 	if rec.Header().Get("Retry-After") == "" {
 		t.Fatal("expected Retry-After header on 429")
+	}
+}
+
+func TestSendTextReplyContext(t *testing.T) {
+	drv := &fakeDriver{autoConnect: true}
+	srv, a := newTestServerWithDriver(t, drv)
+	fc := setupConnectedSession(t, drv, srv, "msg-reply")
+
+	groupJID := "120363012345678901@g.us"
+	senderJID := "628111111111@s.whatsapp.net"
+	body := "pesan asli"
+	_, err := a.DB.StoreApplyInboundMessage(t.Context(), "msg-reply", store.MessageRecord{
+		MessageID:    "IN-1",
+		SessionID:    "msg-reply",
+		ChatJID:      groupJID,
+		SenderJID:    senderJID,
+		Direction:    "in",
+		MsgType:      "text",
+		Body:         &body,
+		MsgTimestamp: time.Now().UTC(),
+	}, &model.StoreMessageInput{
+		Op:          model.StoreOpStore,
+		ChatJID:     groupJID,
+		MessageID:   "IN-1",
+		SenderJID:   senderJID,
+		TimestampMs: time.Now().UTC().UnixMilli(),
+		Kind:        "text",
+		Text:        &body,
+		ProtoBytes:  []byte{1, 2, 3},
+	}, true)
+	if err != nil {
+		t.Fatalf("StoreApplyInboundMessage: %v", err)
+	}
+
+	rec, out := doJSON(t, srv, http.MethodPost, "/api/v1/sessions/msg-reply/messages/text", testSuperadmin, map[string]any{
+		"to":       groupJID,
+		"text":     "balasan",
+		"reply_to": "IN-1",
+	})
+	if rec.Code != http.StatusOK || out["status"] != "sent" {
+		t.Fatalf("reply send_text: %d %v", rec.Code, out)
+	}
+
+	fc.mu.Lock()
+	defer fc.mu.Unlock()
+	if len(fc.sentTexts) != 1 {
+		t.Fatalf("expected 1 sentText, got %d", len(fc.sentTexts))
+	}
+	got := fc.sentTexts[0].Params
+	if got.ReplyTo == nil || *got.ReplyTo != "IN-1" {
+		t.Fatalf("ReplyTo = %v, want IN-1", got.ReplyTo)
+	}
+	if got.ReplyParticipant == nil || *got.ReplyParticipant != senderJID {
+		t.Fatalf("ReplyParticipant = %v, want %q", got.ReplyParticipant, senderJID)
+	}
+	if len(got.ReplyQuotedProto) != 3 {
+		t.Fatalf("ReplyQuotedProto len = %d, want 3", len(got.ReplyQuotedProto))
+	}
+	if got.ReplyBody == nil || *got.ReplyBody != body {
+		t.Fatalf("ReplyBody = %v, want %q", got.ReplyBody, body)
 	}
 }
