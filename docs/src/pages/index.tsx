@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
@@ -8,12 +8,12 @@ import Heading from '@theme/Heading';
 import styles from './index.module.css';
 
 function HomepageHeader() {
-  const {siteConfig} = useDocusaurusContext();
+  const { siteConfig } = useDocusaurusContext();
   return (
     <header className={clsx('hero', styles.heroBanner)}>
       <div className="container">
         <img
-          src="/img/logo.png"
+          src="https://fiandev.github.io/wago/img/logo.png"
           alt="Wago mascot"
           style={{
             width: 144,
@@ -32,7 +32,7 @@ function HomepageHeader() {
           <Link
             className="button button--secondary button--lg"
             to="/docs/api/sessions"
-            style={{marginLeft: '0.75rem'}}>
+            style={{ marginLeft: '0.75rem' }}>
             API Reference
           </Link>
         </div>
@@ -66,10 +66,10 @@ function Feature({
             {icon}
           </div>
         )}
-        <Heading as="h3" style={{marginBottom: '0.4rem'}}>
+        <Heading as="h3" style={{ marginBottom: '0.4rem' }}>
           {title}
         </Heading>
-        <p style={{opacity: 0.75}}>{description}</p>
+        <p style={{ opacity: 0.75 }}>{description}</p>
       </div>
     </div>
   );

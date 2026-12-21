@@ -74,7 +74,7 @@ const config: Config = {
   ],
 
   themeConfig: {
-    image: 'img/banner.png',
+    image: 'https://fiandev.github.io/wago/img/banner.webp',
     colorMode: {
       respectPrefersColorScheme: true,
     },
@@ -82,7 +82,7 @@ const config: Config = {
       title: 'Wago',
       logo: {
         alt: 'Wago Logo',
-        src: 'img/logo.png',
+        src: 'https://fiandev.github.io/wago/img/logo.png',
       },
       items: [
         {
