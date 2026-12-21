@@ -136,6 +136,11 @@ func isAuthExempt(path string) bool {
 		return true
 	case "/", "/login", "/logout", "/data", "/assets/console.css", "/assets/playground.js", "/assets/logo.png":
 		return true
+	case "/swagger-ui", "/openapi.json":
+		return true
+	}
+	if strings.HasPrefix(path, "/api-docs/") || strings.HasPrefix(path, "/swagger-ui/") {
+		return true
 	}
 	if strings.HasSuffix(path, "/cloud/webhook") || strings.HasSuffix(path, "/cloud/flow-endpoint/exchange") {
 		return true

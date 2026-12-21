@@ -1,3 +1,19 @@
+<p align="center">
+  <img src="https://cdn.fiandev.com/wago/logo.png" alt="Wago" width="240" />
+</p>
+
+<h1 align="center">Wago</h1>
+
+<p align="center">
+  WhatsApp REST API gateway. Written in Go.
+</p>
+
+<p align="center">
+  <a href="https://fiandev.github.io/wago/">Docs</a> ·
+  <a href="https://fiandev.github.io/wago/docs/api/sessions">API</a> ·
+  <a href="https://github.com/fiandev/wago/releases">Releases</a>
+</p>
+
 # wago
 
 Lightweight WhatsApp API gateway written in Go.
@@ -73,14 +89,14 @@ Options:
 
 See [`.env.example`](.env.example) for the full list of environment variables. Common options:
 
-| Variable | Description | Default |
-|---|---|---|
-| `DATABASE_URL` | `sqlite://...` or `postgres://...` connection string | `sqlite://whatsapp_sessions/wago.db` |
-| `SUPERADMIN_TOKEN` | Admin bearer token (ephemeral token generated if unset) | — |
-| `JWT_SECRET` | Secret for signing scoped JWTs (ephemeral if unset) | — |
-| `WHATSAPP_STORAGE_PATH` | Directory for per-session SQLite device stores | `./whatsapp_sessions` |
-| `NATS_URL` | Optional NATS server URL for JetStream integration | — |
-| `PUBLIC_BASE_URL` | Public URL used in OpenAPI `servers` behind a proxy | `http://localhost:3451` |
+| Variable                | Description                                             | Default                              |
+| ----------------------- | ------------------------------------------------------- | ------------------------------------ |
+| `DATABASE_URL`          | `sqlite://...` or `postgres://...` connection string    | `sqlite://whatsapp_sessions/wago.db` |
+| `SUPERADMIN_TOKEN`      | Admin bearer token (ephemeral token generated if unset) | —                                    |
+| `JWT_SECRET`            | Secret for signing scoped JWTs (ephemeral if unset)     | —                                    |
+| `WHATSAPP_STORAGE_PATH` | Directory for per-session SQLite device stores          | `./whatsapp_sessions`                |
+| `NATS_URL`              | Optional NATS server URL for JetStream integration      | —                                    |
+| `PUBLIC_BASE_URL`       | Public URL used in OpenAPI `servers` behind a proxy     | `http://localhost:3451`              |
 
 ## Development
 
