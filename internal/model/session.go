@@ -119,6 +119,7 @@ const (
 	EventScheduledFailed      WebhookEvent = "scheduled_failed"
 	EventBlastProgress        WebhookEvent = "blast_progress"
 	EventBlastCompleted       WebhookEvent = "blast_completed"
+	EventIncomingCall         WebhookEvent = "incoming_call"
 	EventCallLogSync          WebhookEvent = "call_log_sync"
 	EventStreamError          WebhookEvent = "stream_error"
 	EventEncDecryptFailed     WebhookEvent = "enc_decrypt_failed"

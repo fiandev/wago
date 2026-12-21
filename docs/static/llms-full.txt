@@ -2654,11 +2654,23 @@ special-casing needed on the receiver side.
 
 Delete a message for everyone in the chat.
 
+- Revoking your **own** message works in private chats and groups without admin privileges (`original_sender` is omitted or `null`).
+- Revoking **another user's** message in a group requires the session to be a group admin and requires `original_sender`.
+
 ```
 POST /api/v1/sessions/{session_id}/messages/revoke
 ```
 
 ### Request Body
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `to` | `string` | Yes* | Chat or group JID containing the message. |
+| `chat_jid` | `string` | Yes* | Alias for `to`. If both are provided, `to` is used. |
+| `message_id` | `string` | Yes | ID of the message to revoke. |
+| `original_sender` | `string \| null` | No | JID of the original sender when revoking another user's message as a group admin. |
+
+*Either `to` or `chat_jid` must be provided.
 
 ```json
 {
