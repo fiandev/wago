@@ -115,7 +115,6 @@ func registerDeferredWebRoutes(api huma.API, a *app.App) {
 	const base = "/api/v1/sessions/{session_id}"
 	const botsWhy = "deferred in Go v1; whatsmeow has no public API (PLAN.md section 16)"
 	const bizWhy = "deferred in Go v1; whatsmeow has no public business catalog or profile-write API"
-	const callWhy = "deferred to Phase 8; whatsmeow has no call media stack (PLAN.md section 16)"
 	type none = struct{}
 
 	registerDeferred[sessOnly, struct{ Body BotListResponse }](api, a, http.MethodGet, base+"/bots", "list_bots", "bots", "bot directory", botsWhy, func(i *sessOnly) string { return i.SessionID })
@@ -179,13 +178,109 @@ func registerDeferredWebRoutes(api huma.API, a *app.App) {
 		SessionID string `path:"session_id"`
 		CallID    string `path:"call_id"`
 	}
-	registerDeferred[acceptIn, struct{ Body SuccessResponse }](api, a, http.MethodPost, base+"/calls/accept", "accept_call", "calls", "call accept", callWhy, func(i *acceptIn) string { return i.SessionID })
-	registerDeferred[playIn, struct{ Body PlayCallResponse }](api, a, http.MethodPost, base+"/calls/play", "play_call", "calls", "call audio playback", callWhy, func(i *playIn) string { return i.SessionID })
-	registerDeferred[ringIn, struct{ Body RingCallResponse }](api, a, http.MethodPost, base+"/calls/ring", "ring_call", "calls", "call ring", callWhy, func(i *ringIn) string { return i.SessionID })
-	registerDeferred[terminateIn, struct{ Body SuccessResponse }](api, a, http.MethodPost, base+"/calls/terminate", "terminate_call", "calls", "call terminate", callWhy, func(i *terminateIn) string { return i.SessionID })
-	registerDeferred[ttsIn, struct{ Body TtsCallResponse }](api, a, http.MethodPost, base+"/calls/tts", "tts_call", "calls", "call TTS", callWhy, func(i *ttsIn) string { return i.SessionID })
-	registerDeferred[orientIn, struct{ Body SuccessResponse }](api, a, http.MethodPost, base+"/calls/video-orientation", "set_call_video_orientation", "calls", "call video orientation", callWhy, func(i *orientIn) string { return i.SessionID })
-	registerDeferred[transcriptIn, struct{ Body TranscriptResponse }](api, a, http.MethodPost, base+"/calls/{call_id}/transcript", "transcribe_call", "calls", "call transcript", callWhy, func(i *transcriptIn) string { return i.SessionID })
+	huma.Register(api, huma.Operation{
+		OperationID: "accept_call", Method: http.MethodPost, Path: base + "/calls/accept",
+		Tags: []string{"calls"}, Security: []map[string][]string{{"bearer_auth": {}}},
+	}, func(ctx context.Context, in *acceptIn) (*successBody, error) {
+		err := a.AcceptCall(ctx, in.SessionID, model.AcceptCallParams{
+			From:          in.Body.From,
+			CallID:        in.Body.CallID,
+			AudioURL:      in.Body.AudioURL,
+			Text:          in.Body.Text,
+			Voice:         in.Body.Voice,
+			AnswerGraceMs: in.Body.AnswerGraceMs,
+		})
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &successBody{newSuccessMessage("Call accepted")}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "play_call", Method: http.MethodPost, Path: base + "/calls/play",
+		Tags: []string{"calls"}, Security: []map[string][]string{{"bearer_auth": {}}},
+	}, func(ctx context.Context, in *playIn) (*struct{ Body PlayCallResponse }, error) {
+		res, err := a.PlayCall(ctx, in.SessionID, model.PlayCallParams{
+			To:            in.Body.To,
+			AudioURL:      in.Body.AudioURL,
+			AnswerGraceMs: in.Body.AnswerGraceMs,
+			Record:        in.Body.Record,
+		})
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &struct{ Body PlayCallResponse }{Body: PlayCallResponse{
+			CallID: res.CallID, To: res.To, RecordingURL: res.RecordingURL,
+		}}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "ring_call", Method: http.MethodPost, Path: base + "/calls/ring",
+		Tags: []string{"calls"}, Security: []map[string][]string{{"bearer_auth": {}}},
+	}, func(ctx context.Context, in *ringIn) (*struct{ Body RingCallResponse }, error) {
+		res, err := a.RingCall(ctx, in.SessionID, model.RingCallParams{
+			To: in.Body.To, Kind: in.Body.Kind, CallID: in.Body.CallID,
+		})
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &struct{ Body RingCallResponse }{Body: RingCallResponse{
+			CallID: res.CallID, To: res.To,
+		}}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "terminate_call", Method: http.MethodPost, Path: base + "/calls/terminate",
+		Tags: []string{"calls"}, Security: []map[string][]string{{"bearer_auth": {}}},
+	}, func(ctx context.Context, in *terminateIn) (*successBody, error) {
+		err := a.TerminateCall(ctx, in.SessionID, model.TerminateCallParams{
+			Peer: in.Body.Peer, CallID: in.Body.CallID, Reason: in.Body.Reason,
+		})
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &successBody{newSuccessMessage("Call terminated")}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "tts_call", Method: http.MethodPost, Path: base + "/calls/tts",
+		Tags: []string{"calls"}, Security: []map[string][]string{{"bearer_auth": {}}},
+	}, func(ctx context.Context, in *ttsIn) (*struct{ Body TtsCallResponse }, error) {
+		res, err := a.TTSCall(ctx, in.SessionID, model.TTSCallParams{
+			To:            in.Body.To,
+			Text:          in.Body.Text,
+			Voice:         in.Body.Voice,
+			AnswerGraceMs: in.Body.AnswerGraceMs,
+			Record:        in.Body.Record,
+		})
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &struct{ Body TtsCallResponse }{Body: TtsCallResponse{
+			CallID: res.CallID, To: res.To, RecordingURL: res.RecordingURL,
+		}}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "set_call_video_orientation", Method: http.MethodPost, Path: base + "/calls/video-orientation",
+		Tags: []string{"calls"}, Security: []map[string][]string{{"bearer_auth": {}}},
+	}, func(ctx context.Context, in *orientIn) (*successBody, error) {
+		if err := a.SetCallVideoOrientation(ctx, in.SessionID, in.Body.CallID, in.Body.Orientation); err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &successBody{newSuccessMessage("Video orientation updated")}, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "transcribe_call", Method: http.MethodPost, Path: base + "/calls/{call_id}/transcript",
+		Tags: []string{"calls"}, Security: []map[string][]string{{"bearer_auth": {}}},
+	}, func(ctx context.Context, in *transcriptIn) (*struct{ Body TranscriptResponse }, error) {
+		text, err := a.TranscribeCall(ctx, in.SessionID, in.CallID)
+		if err != nil {
+			return nil, MapError(a.Logger, err)
+		}
+		return &struct{ Body TranscriptResponse }{Body: TranscriptResponse{Text: text}}, nil
+	})
 
 	huma.Register(api, huma.Operation{
 		OperationID: "reject_call", Method: http.MethodPost, Path: base + "/calls/reject",

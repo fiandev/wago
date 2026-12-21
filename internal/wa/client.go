@@ -38,6 +38,7 @@ const (
 	EventMessage              EventKind = "message"
 	EventChatSync             EventKind = "chat_sync"
 	EventContactSync          EventKind = "contact_sync"
+	EventIncomingCall         EventKind = "incoming_call"
 )
 
 // ChatSyncKind identifies an app-state chat/message sync update from WhatsApp.
@@ -99,6 +100,7 @@ type Event struct {
 	HistorySync     *model.StoreHistorySyncEvent
 	Realtime        *model.WireEvent
 	GroupNotice     *model.StoreGroupNoticeEvent
+	Call            *model.IncomingCallEvent
 }
 
 // ClientStats holds diagnostic counters for a live SessionClient.
@@ -463,8 +465,55 @@ func (w *whatsmeowClient) installHandler() {
 					MessageID: evt.MessageID,
 				},
 			})
+		case *events.CallOffer:
+			w.onEvent(Event{
+				Kind: EventIncomingCall,
+				Call: callEventFromMeta(evt.BasicCallMeta, evt.RemotePlatform, evt.RemoteVersion, "offer", ""),
+			})
+		case *events.CallAccept:
+			w.onEvent(Event{
+				Kind: EventIncomingCall,
+				Call: callEventFromMeta(evt.BasicCallMeta, evt.RemotePlatform, evt.RemoteVersion, "accept", ""),
+			})
+		case *events.CallTerminate:
+			w.onEvent(Event{
+				Kind: EventIncomingCall,
+				Call: callEventFromMeta(evt.BasicCallMeta, "", "", "terminate", evt.Reason),
+			})
+		case *events.CallReject:
+			w.onEvent(Event{
+				Kind: EventIncomingCall,
+				Call: callEventFromMeta(evt.BasicCallMeta, "", "", "reject", ""),
+			})
 		}
 	})
+}
+
+func callEventFromMeta(meta types.BasicCallMeta, platform, version, action, reason string) *model.IncomingCallEvent {
+	ev := &model.IncomingCallEvent{
+		From:        meta.From.String(),
+		CallID:      meta.CallID,
+		CallCreator: meta.CallCreator.String(),
+		Timestamp:   meta.Timestamp.UTC().Unix(),
+		Action:      action,
+	}
+	if !meta.GroupJID.IsEmpty() {
+		g := meta.GroupJID.String()
+		ev.GroupJID = &g
+	}
+	if platform != "" {
+		p := platform
+		ev.Platform = &p
+	}
+	if version != "" {
+		v := version
+		ev.Version = &v
+	}
+	if reason != "" {
+		r := reason
+		ev.Reason = &r
+	}
+	return ev
 }
 
 func (w *whatsmeowClient) Connect(ctx context.Context) error {

@@ -43,6 +43,9 @@ type App struct {
 	natsMu sync.RWMutex
 	nats   natsbus.Backend
 
+	callsMu sync.RWMutex
+	calls   CallBackend
+
 	schedMu   sync.Mutex
 	schedDone chan struct{}
 }

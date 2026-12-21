@@ -474,6 +474,11 @@ func (a *App) handleWAEvent(rt *SessionRuntime, emitter wa.SessionClient, evt wa
 		_ = a.DB.UpdateSessionStatus(ctx, rt.ID, model.StatusConnecting, false)
 		a.broadcastJSONEvent(rt, "disconnected", map[string]any{"reason": evt.Reason})
 
+	case wa.EventIncomingCall:
+		if evt.Call != nil {
+			a.broadcastJSONEvent(rt, string(model.EventIncomingCall), evt.Call)
+		}
+
 	case wa.EventLoggedOut:
 		reason := evt.Reason
 		if reason == "" {
