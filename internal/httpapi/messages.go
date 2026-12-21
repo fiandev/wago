@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -60,8 +61,10 @@ type EditMessageRequest struct {
 }
 
 // RevokeMessageRequest matches the OpenAPI RevokeMessageRequest schema.
+// ChatJID is accepted as an alias for To.
 type RevokeMessageRequest struct {
-	To             string  `json:"to" required:"true"`
+	To             string  `json:"to,omitempty"`
+	ChatJID        string  `json:"chat_jid,omitempty"`
 	MessageID      string  `json:"message_id" required:"true"`
 	OriginalSender *string `json:"original_sender,omitempty"`
 }
@@ -347,7 +350,14 @@ func registerMessageRoutes(api huma.API, a *app.App) {
 		if err := cloudDeferredMessageOp(ctx, a, input.SessionID, "revoke_message"); err != nil {
 			return nil, MapError(a.Logger, err)
 		}
-		if err := a.RevokeMessage(ctx, input.SessionID, input.Body.To, input.Body.MessageID, input.Body.OriginalSender); err != nil {
+		target := strings.TrimSpace(input.Body.To)
+		if target == "" {
+			target = strings.TrimSpace(input.Body.ChatJID)
+		}
+		if target == "" {
+			return nil, apiErr(http.StatusBadRequest, "expected 'to' or 'chat_jid' to be present")
+		}
+		if err := a.RevokeMessage(ctx, input.SessionID, target, input.Body.MessageID, input.Body.OriginalSender); err != nil {
 			return nil, MapError(a.Logger, err)
 		}
 		return &struct {

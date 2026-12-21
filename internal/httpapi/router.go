@@ -27,7 +27,6 @@ func NewRouter(a *app.App) *Server {
 		r.Use(rateLimitMiddleware(a.Config))
 	}
 	r.Use(chimw.RequestID)
-	r.Use(chimw.RealIP)
 	r.Use(chimw.Recoverer)
 	r.Use(requestLogger(a.Logger))
 
@@ -51,7 +50,7 @@ func NewRouter(a *app.App) *Server {
 	r.Get("/readyz", handleReadyz(a))
 	r.Handle("/metrics", a.Metrics.Handler())
 
-	// Protected /api/v1 and OpenAPI docs surface.
+	// /api/v1 (protected) and OpenAPI docs surface (exempt in isAuthExempt).
 	apiRouter := chi.NewRouter()
 	apiRouter.Use(authMiddleware(a))
 
@@ -124,6 +123,13 @@ func NewRouter(a *app.App) *Server {
 	registerSchedulerRoutes(api, a)
 	registerCloudRoutes(api, a)
 	registerCloudRawRoutes(apiRouter, a)
+
+	// Alias /openapi.json to Huma's /api-docs/openapi.json handler.
+	r.Get("/openapi.json", func(w http.ResponseWriter, req *http.Request) {
+		r2 := req.Clone(req.Context())
+		r2.URL.Path = "/api-docs/openapi.json"
+		apiRouter.ServeHTTP(w, r2)
+	})
 
 	// Mount apiRouter at root so Huma paths (/api/v1/...) match api/openapi.json verbatim.
 	r.Mount("/", apiRouter)

@@ -105,6 +105,19 @@ func TestProbesAndMetrics(t *testing.T) {
 	}
 }
 
+func TestDocsAndOpenAPIPublic(t *testing.T) {
+	srv, _ := newTestServer(t)
+
+	for _, path := range []string{"/openapi.json", "/api-docs/openapi.json", "/api-docs/openapi.yaml", "/swagger-ui"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		rec := httptest.NewRecorder()
+		srv.Router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s: got %d, want 200 (body: %s)", path, rec.Code, rec.Body.String())
+		}
+	}
+}
+
 func TestAuthAndInfo(t *testing.T) {
 	srv, a := newTestServer(t)
 

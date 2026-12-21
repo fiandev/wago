@@ -485,3 +485,26 @@ func TestSendTextReplyPM_LIDLookupAndMissingWarning(t *testing.T) {
 		t.Fatalf("expected warning log for missing reply_to, got %q", logBuf.String())
 	}
 }
+
+func TestRevokeMessageChatJIDAlias(t *testing.T) {
+	drv := &fakeDriver{autoConnect: true}
+	srv, _ := newTestServerWithDriver(t, drv)
+	_ = setupConnectedSession(t, drv, srv, "msg-revoke")
+
+	// chat_jid accepted as alias for to
+	rec, out := doJSON(t, srv, http.MethodPost, "/api/v1/sessions/msg-revoke/messages/revoke", testSuperadmin, map[string]any{
+		"chat_jid":   "120363407598259140@g.us",
+		"message_id": "3EB0C047D82E6D9CDA111C",
+	})
+	if rec.Code != http.StatusOK || out["success"] != true {
+		t.Fatalf("revoke with chat_jid: %d %v", rec.Code, out)
+	}
+
+	// missing both to and chat_jid returns 400
+	rec, out = doJSON(t, srv, http.MethodPost, "/api/v1/sessions/msg-revoke/messages/revoke", testSuperadmin, map[string]any{
+		"message_id": "3EB0C047D82E6D9CDA111C",
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("revoke missing target: got %d, want 400 (%v)", rec.Code, out)
+	}
+}
